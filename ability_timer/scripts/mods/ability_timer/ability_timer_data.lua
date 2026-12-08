@@ -1,5 +1,41 @@
 local mod = get_mod("ability_timer")
 
+if mod:get("bar_position_x") ~= nil and mod:get("number_font") == nil then
+	local bar_x = mod:get("bar_position_x")
+	local bar_y = mod:get("bar_position_y") or 0
+
+	mod:set("number_font", "machine_medium")
+	mod:set("bracket_style", "classic")
+	mod:set("dauntless_blitz_timer_x", bar_x)
+	mod:set("dauntless_blitz_timer_y", bar_y)
+	mod:set("dauntless_blitz_timer_text_size", mod:get("timer_text_size") or 28)
+	mod:set("dauntless_blitz_charges_x", bar_x)
+	mod:set("dauntless_blitz_charges_y", bar_y)
+	mod:set("dauntless_blitz_charges_text_size", mod:get("charges_text_size") or 28)
+end
+
+if mod:get("bar_notches") == 0 and mod:get("show_notches") == nil then
+	mod:set("show_notches", false)
+end
+
+local function _migrate_static_color(toggle_id, static_id, ...)
+	if mod:get(toggle_id) ~= false then
+		return
+	end
+
+	local color = mod:get(static_id)
+	if color then
+		for i = 1, select("#", ...) do
+			mod:set(select(i, ...), color)
+		end
+	end
+	mod:set(toggle_id, nil)
+end
+
+_migrate_static_color("use_progress_color", "bar_color", "high_color", "mid_color", "low_color")
+_migrate_static_color("cooldown_use_progress_color", "cooldown_color", "cooldown_low_color", "cooldown_high_color")
+_migrate_static_color("scriers_use_progress_color", "scriers_static_color", "peril_low_color", "peril_high_color")
+
 local widgets = {
 	{
 		setting_id = "display_settings",
@@ -53,10 +89,43 @@ local widgets = {
 						default_value = true,
 					},
 					{
+						setting_id = "bracket_style",
+						display_name = mod:localize("bracket_style"),
+						type = "dropdown",
+						default_value = "stamina",
+						localize = true,
+						options = {
+							{ text = "bracket_style_stamina", value = "stamina" },
+							{ text = "bracket_style_classic", value = "classic" },
+						},
+					},
+					{
 						setting_id = "show_decimals",
 						display_name = mod:localize("show_decimals"),
 						type = "checkbox",
 						default_value = true,
+					},
+					{
+						setting_id = "number_font",
+						display_name = mod:localize("number_font"),
+						type = "dropdown",
+						default_value = "proxima_nova_bold",
+						localize = true,
+						options = {
+							{ text = "number_font_proxima_nova_bold", value = "proxima_nova_bold" },
+							{ text = "number_font_proxima_nova_medium", value = "proxima_nova_medium" },
+							{ text = "number_font_proxima_nova_light", value = "proxima_nova_light" },
+							{ text = "number_font_machine_medium", value = "machine_medium" },
+							{ text = "number_font_itc_novarese_medium", value = "itc_novarese_medium" },
+							{ text = "number_font_itc_novarese_bold", value = "itc_novarese_bold" },
+							{ text = "number_font_friz_quadrata", value = "friz_quadrata" },
+							{ text = "number_font_rexlia", value = "rexlia" },
+							{ text = "number_font_mono_tide_light", value = "mono_tide_light" },
+							{ text = "number_font_mono_tide_regular", value = "mono_tide_regular" },
+							{ text = "number_font_mono_tide_medium", value = "mono_tide_medium" },
+							{ text = "number_font_mono_tide_bold", value = "mono_tide_bold" },
+							{ text = "number_font_arial", value = "arial" },
+						},
 					},
 					{
 						setting_id = "cooldown_target_timer",
@@ -127,7 +196,7 @@ local widgets = {
 						setting_id = "gauge_length",
 						display_name = mod:localize("gauge_length"),
 						type = "numeric",
-						default_value = 210,
+						default_value = 200,
 						range = { 100, 450 },
 						decimals_number = 0,
 						step_size_value = 5,
@@ -136,7 +205,7 @@ local widgets = {
 						setting_id = "gauge_thick",
 						display_name = mod:localize("gauge_thick"),
 						type = "numeric",
-						default_value = 15,
+						default_value = 8,
 						range = { 5, 50 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -222,7 +291,7 @@ local widgets = {
 						setting_id = "segment_gap",
 						display_name = mod:localize("segment_gap"),
 						type = "numeric",
-						default_value = 3,
+						default_value = 5,
 						range = { 0, 15 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -235,24 +304,25 @@ local widgets = {
 				type = "group",
 				sub_widgets = {
 					{
-						setting_id = "bar_notches",
-						display_name = mod:localize("bar_notches"),
-						type = "dropdown",
-						default_value = 4,
-						localize = true,
-						options = {
-							{ text = "notches_none", value = 0 },
-							{ text = "notches_2", value = 2 },
-							{ text = "notches_3", value = 3 },
-							{ text = "notches_4", value = 4 },
-							{ text = "notches_6", value = 6 },
-						},
+						setting_id = "show_notches",
+						display_name = mod:localize("show_notches"),
+						type = "checkbox",
+						default_value = true,
+					},
+					{
+						setting_id = "notch_spacing",
+						display_name = mod:localize("notch_spacing"),
+						type = "numeric",
+						default_value = 25,
+						range = { 10, 100 },
+						decimals_number = 0,
+						step_size_value = 5,
 					},
 					{
 						setting_id = "notch_length",
 						display_name = mod:localize("notch_length"),
 						type = "numeric",
-						default_value = 50,
+						default_value = 40,
 						range = { 10, 100 },
 						decimals_number = 0,
 						step_size_value = 5,
@@ -299,28 +369,10 @@ local widgets = {
 		tab = mod:localize("color_settings"),
 		sub_widgets = {
 			{
-				setting_id = "group_display_colors_static",
-				display_name = mod:localize("group_display_colors_static"),
+				setting_id = "group_text_color",
+				display_name = mod:localize("group_text_color"),
 				type = "group",
 				sub_widgets = {
-					{
-						setting_id = "bar_color",
-						display_name = mod:localize("bar_color"),
-						type = "color",
-						default_value = { 255, 80, 145, 255 },
-					},
-					{
-						setting_id = "text_color",
-						display_name = mod:localize("text_color"),
-						type = "color",
-						default_value = { 255, 80, 145, 255 },
-					},
-					{
-						setting_id = "use_progress_color",
-						display_name = mod:localize("use_progress_color"),
-						type = "checkbox",
-						default_value = true,
-					},
 					{
 						setting_id = "use_progress_color_text",
 						display_name = mod:localize("use_progress_color_text"),
@@ -328,22 +380,35 @@ local widgets = {
 						default_value = true,
 					},
 					{
+						setting_id = "text_color",
+						display_name = mod:localize("text_color"),
+						type = "color",
+						default_value = { 255, 216, 229, 207 },
+					},
+				},
+			},
+			{
+				setting_id = "group_display_colors_static",
+				display_name = mod:localize("group_display_colors_static"),
+				type = "group",
+				sub_widgets = {
+					{
 						setting_id = "high_color",
 						display_name = mod:localize("high_color"),
 						type = "color",
-						default_value = { 255, 80, 145, 255 },
+						default_value = { 255, 75, 200, 85 },
 					},
 					{
 						setting_id = "mid_color",
 						display_name = mod:localize("mid_color"),
 						type = "color",
-						default_value = { 255, 255, 115, 80 },
+						default_value = { 255, 255, 205, 50 },
 					},
 					{
 						setting_id = "low_color",
 						display_name = mod:localize("low_color"),
 						type = "color",
-						default_value = { 255, 249, 69, 69 },
+						default_value = { 255, 255, 50, 50 },
 					},
 				},
 			},
@@ -356,13 +421,13 @@ local widgets = {
 						setting_id = "ready_charge_color",
 						display_name = mod:localize("ready_charge_color"),
 						type = "color",
-						default_value = { 255, 80, 145, 255 },
+						default_value = { 255, 0, 150, 255 },
 					},
 					{
 						setting_id = "notch_color",
 						display_name = mod:localize("notch_color"),
 						type = "color",
-						default_value = { 255, 88, 99, 80 },
+						default_value = { 255, 35, 25, 55 },
 					},
 				},
 			},
@@ -372,28 +437,16 @@ local widgets = {
 				type = "group",
 				sub_widgets = {
 					{
-						setting_id = "cooldown_color",
-						display_name = mod:localize("cooldown_color"),
-						type = "color",
-						default_value = { 255, 120, 70, 255 },
-					},
-					{
-						setting_id = "cooldown_use_progress_color",
-						display_name = mod:localize("cooldown_use_progress_color"),
-						type = "checkbox",
-						default_value = true,
-					},
-					{
 						setting_id = "cooldown_low_color",
 						display_name = mod:localize("cooldown_low_color"),
 						type = "color",
-						default_value = { 255, 80, 70, 254 },
+						default_value = { 255, 180, 115, 255 },
 					},
 					{
 						setting_id = "cooldown_high_color",
 						display_name = mod:localize("cooldown_high_color"),
 						type = "color",
-						default_value = { 255, 120, 70, 255 },
+						default_value = { 255, 130, 75, 215 },
 					},
 				},
 			},
@@ -403,28 +456,16 @@ local widgets = {
 				type = "group",
 				sub_widgets = {
 					{
-						setting_id = "scriers_static_color",
-						display_name = mod:localize("scriers_static_color"),
-						type = "color",
-						default_value = { 255, 255, 105, 180 },
-					},
-					{
-						setting_id = "scriers_use_progress_color",
-						display_name = mod:localize("scriers_use_progress_color"),
-						type = "checkbox",
-						default_value = true,
-					},
-					{
 						setting_id = "peril_low_color",
 						display_name = mod:localize("peril_low_color"),
 						type = "color",
-						default_value = { 255, 255, 105, 180 },
+						default_value = { 255, 255, 130, 200 },
 					},
 					{
 						setting_id = "peril_high_color",
 						display_name = mod:localize("peril_high_color"),
 						type = "color",
-						default_value = { 255, 249, 69, 69 },
+						default_value = { 255, 255, 20, 147 },
 					},
 				},
 			},
@@ -444,7 +485,7 @@ local widgets = {
 						setting_id = "bar_position_x",
 						display_name = mod:localize("bar_position_x"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 260,
 						range = { -1920, 1920 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -453,7 +494,7 @@ local widgets = {
 						setting_id = "bar_position_y",
 						display_name = mod:localize("bar_position_y"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 115,
 						range = { -1080, 1080 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -469,7 +510,7 @@ local widgets = {
 						setting_id = "timer_position_x",
 						display_name = mod:localize("timer_position_x"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 470,
 						range = { -1920, 1920 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -478,7 +519,7 @@ local widgets = {
 						setting_id = "timer_position_y",
 						display_name = mod:localize("timer_position_y"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 136,
 						range = { -1080, 1080 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -487,7 +528,7 @@ local widgets = {
 						setting_id = "timer_text_size",
 						display_name = mod:localize("timer_text_size"),
 						type = "numeric",
-						default_value = 28,
+						default_value = 18,
 						range = { 10, 100 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -515,7 +556,7 @@ local widgets = {
 						setting_id = "charges_position_x",
 						display_name = mod:localize("charges_position_x"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 45,
 						range = { -1920, 1920 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -524,7 +565,7 @@ local widgets = {
 						setting_id = "charges_position_y",
 						display_name = mod:localize("charges_position_y"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 136,
 						range = { -1080, 1080 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -533,7 +574,7 @@ local widgets = {
 						setting_id = "charges_text_size",
 						display_name = mod:localize("charges_text_size"),
 						type = "numeric",
-						default_value = 28,
+						default_value = 18,
 						range = { 10, 100 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -561,7 +602,7 @@ local widgets = {
 						setting_id = "health_position_x",
 						display_name = mod:localize("health_position_x"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 255,
 						range = { -1920, 1920 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -570,7 +611,7 @@ local widgets = {
 						setting_id = "health_position_y",
 						display_name = mod:localize("health_position_y"),
 						type = "numeric",
-						default_value = 0,
+						default_value = 104,
 						range = { -1080, 1080 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -579,7 +620,7 @@ local widgets = {
 						setting_id = "health_text_size",
 						display_name = mod:localize("health_text_size"),
 						type = "numeric",
-						default_value = 24,
+						default_value = 18,
 						range = { 10, 100 },
 						decimals_number = 0,
 						step_size_value = 1,
@@ -589,6 +630,98 @@ local widgets = {
 						display_name = mod:localize("health_text_alignment"),
 						type = "dropdown",
 						default_value = "center",
+						localize = true,
+						options = {
+							{ text = "align_left", value = "left" },
+							{ text = "align_center", value = "center" },
+							{ text = "align_right", value = "right" },
+						},
+					},
+				},
+			},
+			{
+				setting_id = "position_settings_dauntless_blitz_timer",
+				display_name = mod:localize("position_settings_dauntless_blitz_timer"),
+				type = "group",
+				sub_widgets = {
+					{
+						setting_id = "dauntless_blitz_timer_x",
+						display_name = mod:localize("dauntless_blitz_timer_x"),
+						type = "numeric",
+						default_value = 470,
+						range = { -1920, 1920 },
+						decimals_number = 0,
+						step_size_value = 1,
+					},
+					{
+						setting_id = "dauntless_blitz_timer_y",
+						display_name = mod:localize("dauntless_blitz_timer_y"),
+						type = "numeric",
+						default_value = 95,
+						range = { -1080, 1080 },
+						decimals_number = 0,
+						step_size_value = 1,
+					},
+					{
+						setting_id = "dauntless_blitz_timer_text_size",
+						display_name = mod:localize("dauntless_blitz_timer_text_size"),
+						type = "numeric",
+						default_value = 18,
+						range = { 10, 100 },
+						decimals_number = 0,
+						step_size_value = 1,
+					},
+					{
+						setting_id = "dauntless_blitz_timer_text_alignment",
+						display_name = mod:localize("dauntless_blitz_timer_text_alignment"),
+						type = "dropdown",
+						default_value = "left",
+						localize = true,
+						options = {
+							{ text = "align_left", value = "left" },
+							{ text = "align_center", value = "center" },
+							{ text = "align_right", value = "right" },
+						},
+					},
+				},
+			},
+			{
+				setting_id = "position_settings_dauntless_blitz_charges",
+				display_name = mod:localize("position_settings_dauntless_blitz_charges"),
+				type = "group",
+				sub_widgets = {
+					{
+						setting_id = "dauntless_blitz_charges_x",
+						display_name = mod:localize("dauntless_blitz_charges_x"),
+						type = "numeric",
+						default_value = 45,
+						range = { -1920, 1920 },
+						decimals_number = 0,
+						step_size_value = 1,
+					},
+					{
+						setting_id = "dauntless_blitz_charges_y",
+						display_name = mod:localize("dauntless_blitz_charges_y"),
+						type = "numeric",
+						default_value = 95,
+						range = { -1080, 1080 },
+						decimals_number = 0,
+						step_size_value = 1,
+					},
+					{
+						setting_id = "dauntless_blitz_charges_text_size",
+						display_name = mod:localize("dauntless_blitz_charges_text_size"),
+						type = "numeric",
+						default_value = 18,
+						range = { 10, 100 },
+						decimals_number = 0,
+						step_size_value = 1,
+					},
+					{
+						setting_id = "dauntless_blitz_charges_text_alignment",
+						display_name = mod:localize("dauntless_blitz_charges_text_alignment"),
+						type = "dropdown",
+						default_value = "right",
 						localize = true,
 						options = {
 							{ text = "align_left", value = "left" },
@@ -811,6 +944,49 @@ local widgets = {
 					{
 						setting_id = "cryptic_ability_chordclaw",
 						display_name = mod:localize("cryptic_ability_chordclaw"),
+						type = "checkbox",
+						default_value = true,
+					},
+				},
+			},
+			{
+				setting_id = "ability_filters_dauntless",
+				display_name = mod:localize("ability_filters_dauntless"),
+				type = "group",
+				sub_widgets = {
+					{
+						setting_id = "dauntless_ability_prayer",
+						display_name = mod:localize("dauntless_ability_prayer"),
+						type = "checkbox",
+						default_value = true,
+					},
+					{
+						setting_id = "dauntless_ability_banner",
+						display_name = mod:localize("dauntless_ability_banner"),
+						type = "checkbox",
+						default_value = true,
+					},
+					{
+						setting_id = "dauntless_ability_buff_drone",
+						display_name = mod:localize("dauntless_ability_buff_drone"),
+						type = "checkbox",
+						default_value = true,
+					},
+					{
+						setting_id = "dauntless_ability_holy_grenade",
+						display_name = mod:localize("dauntless_ability_holy_grenade"),
+						type = "checkbox",
+						default_value = true,
+					},
+					{
+						setting_id = "dauntless_ability_syringe",
+						display_name = mod:localize("dauntless_ability_syringe"),
+						type = "checkbox",
+						default_value = true,
+					},
+					{
+						setting_id = "dauntless_ability_whip",
+						display_name = mod:localize("dauntless_ability_whip"),
 						type = "checkbox",
 						default_value = true,
 					},

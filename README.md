@@ -13,7 +13,9 @@ HUD countdown timer showing the active duration of your combat ability.
 - Show ability charges
 - Always show charges (even at 1 or 0)
 - Show bracket
+- Bracket Style [Stamina Bar, Classic]
 - Show decimals
+- Number Font [Proxima Nova Bold (Default), Proxima Nova Medium, Proxima Nova Light, Machine Medium, ITC Novarese Medium, ITC Novarese Bold, Friz Quadrata, Rexlia, Mono Tide Light, Mono Tide Regular, Mono Tide Medium, Mono Tide Bold, Arial]
 - Timer Target [Current / Next Charge Only, Until Full (All Charges & Duration)]
 - Show Bubble Shield Health
 - Bubble Health Display Mode [Both (Mirror Ability Bar), Both (1st Placed | 2nd Placed), Lowest Health Only, Newest Bubble Only, Oldest Bubble Only]
@@ -31,29 +33,26 @@ HUD countdown timer showing the active duration of your combat ability.
 - Fixed Charge Slots
 - Consume Order [Right to Left, Left to Right]
 - Segment Gap
-- Bar Notches [None (Solid), 2 Notches, 3 Notches, 4 Notches, 6 Notches]
+- Bar Notches
+- Notch Spacing
 - Notch Length (%)
 - Notch Width
 - Track cooldown
 - Cooldown display mode [Smooth (start from remaining), Full (show complete cooldown)]
 
 **Colors**
-- Static Bar Color / Static Text Color (Without Progress Color)
-- Use progress color (Bar / Text)
+- Use progress color (Text)
+- Static Text Color
 - High / Mid / Low Duration Color (Progress)
 - Ready Charge Color
 - Notch Color
-- Static Cooldown Color
-- Use progress color for cooldown
 - Cooldown Start Color (0%) / Cooldown Finish Color (100%)
-- Static Peril Color
-- Use progress color (Scrier's Gaze / Peril)
 - Peril Low Color (0%) / Peril High Color (100%)
 
 **Positions**
-- X/Y offset (Bar, Timer, Charges, Bubble Health)
-- Text size (Timer, Charges, Bubble Health)
-- Text alignment [Left, Center, Right] (Timer, Charges, Bubble Health)
+- X/Y offset (Bar, Timer, Charges, Bubble Health, 2nd Sister Ability Timer, 2nd Sister Ability Charges)
+- Text size (Timer, Charges, Bubble Health, 2nd Sister Ability Timer, 2nd Sister Ability Charges)
+- Text alignment [Left, Center, Right] (Timer, Charges, Bubble Health, 2nd Sister Ability Timer, 2nd Sister Ability Charges)
 
 **Ability filters**
 - Veteran (Starter Ability (Volley Fire), Executioner's Stance, Infiltrate, Voice of Command)
@@ -63,6 +62,7 @@ HUD countdown timer showing the active duration of your combat ability.
 - Arbites (Nuncio-Aquila, Break the Line, Castigator's Stance)
 - Hive Scum (Starter Ability (Desperado), Enhanced Desperado, Rampage!, Stimm Supply)
 - Skitarii (Starter Ability (Voltaic Expander), Voltaic Emitter, Advanced Combat Doctrines, Chordclaw Strike)
+- Dauntless (Shield of Aversion, Icon of Purity, Auto-Broadcaster, Sanctification Grenade, Chirurgeon's Tools, Neural Whip)
 </details>
 
 🔗 **Links:** [Source Code](https://github.com/MaddyMarv/Combat-Ability-Timers) | [Nexus Mods Profile](https://www.nexusmods.com/profile/indicabunny) | [Support Me on Ko-fi](https://ko-fi.com/indicabunny)

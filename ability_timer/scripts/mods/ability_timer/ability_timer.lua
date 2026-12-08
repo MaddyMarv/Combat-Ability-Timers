@@ -41,6 +41,20 @@ mod.on_enabled = function()
 		visibility_groups = { "alive" },
 		use_hud_scale = false,
 	})
+
+	mod:register_hud_element({
+		class_name = "HudElementAbilityTimerSisterText",
+		filename = "ability_timer/scripts/mods/ability_timer/hud/HudElementAbilityTimerSisterText",
+		visibility_groups = { "alive" },
+		use_hud_scale = false,
+	})
+
+	mod:register_hud_element({
+		class_name = "HudElementAbilityTimerSisterCharges",
+		filename = "ability_timer/scripts/mods/ability_timer/hud/HudElementAbilityTimerSisterCharges",
+		visibility_groups = { "alive" },
+		use_hud_scale = false,
+	})
 end
 
 mod.on_setting_changed = function(setting_id)
@@ -59,6 +73,8 @@ mod.on_setting_changed = function(setting_id)
 	local bar = hud._elements["HudElementAbilityTimerBar"]
 	local health = hud._elements["HudElementAbilityTimerHealth"]
 	local charges = hud._elements["HudElementAbilityTimerCharges"]
+	local sister_text = hud._elements["HudElementAbilityTimerSisterText"]
+	local sister_charges = hud._elements["HudElementAbilityTimerSisterCharges"]
 
 	if setting_id == "show_native_hud" and not mod:get("show_native_hud") then
 		if text then
@@ -72,6 +88,12 @@ mod.on_setting_changed = function(setting_id)
 		end
 		if charges then
 			charges:_set_visible(false)
+		end
+		if sister_text then
+			sister_text:_set_visible(false)
+		end
+		if sister_charges then
+			sister_charges:_set_visible(false)
 		end
 		return
 	end
@@ -89,7 +111,7 @@ mod.on_setting_changed = function(setting_id)
 		bar:set_scenegraph_position(
 			"root",
 			600 + (mod:get("bar_position_x") or 0),
-			653.6 + (mod:get("bar_position_y") or 0),
+			654 + (mod:get("bar_position_y") or 0),
 			100
 		)
 	end
@@ -111,6 +133,14 @@ mod.on_setting_changed = function(setting_id)
 			100
 		)
 	end
+
+	if sister_text then
+		sister_text:apply_settings()
+	end
+
+	if sister_charges then
+		sister_charges:apply_settings()
+	end
 end
 
 local COMBAT_ABILITY = "combat_ability"
@@ -123,8 +153,11 @@ local function _add_deployable(unit, name, duration, icon, game_session, game_ob
 	local player = Managers.player and Managers.player:local_player(1)
 	local player_unit = player and player.player_unit
 	local ability_extension = player_unit and ScriptUnit.has_extension(player_unit, "ability_system")
-	local raw_max = ability_extension and ability_extension:max_ability_charges(COMBAT_ABILITY)
-	local max_charges = (raw_max and raw_max > 0) and raw_max or 1
+	local max_charges = 1
+	if ability_extension then
+		local _
+		_, max_charges = mod.get_combat_ability_charges(ability_extension)
+	end
 
 	local used_slots = {}
 	for _, d in pairs(mod.tracked_deployables) do
@@ -302,6 +335,158 @@ mod:hook_safe("ProximityAreaBuffDrone", "init", function(self, context, init_dat
 	end
 end)
 
+local function _add_dauntless_deployable(unit, ability_group, duration, icon)
+	local player_unit = Managers.player:local_player(1).player_unit
+	local ability_extension = player_unit and ScriptUnit.has_extension(player_unit, "ability_system")
+	local equipped_abilities = ability_extension and ability_extension:equipped_abilities()
+	local combat_ability = equipped_abilities and equipped_abilities[COMBAT_ABILITY]
+	local blitz_ability = equipped_abilities and equipped_abilities.grenade_ability
+	local in_combat_slot = combat_ability and combat_ability.ability_group == ability_group
+	if not in_combat_slot and not (blitz_ability and blitz_ability.ability_group == ability_group) then
+		return
+	end
+
+	_add_deployable(unit, ability_group, duration, icon)
+	local deployable = mod.tracked_deployables[unit]
+	deployable.ability_group = ability_group
+	if not in_combat_slot then
+		deployable.slot = nil
+	end
+
+	return deployable
+end
+
+local function _on_dauntless_unit_placed(self)
+	local unit = self._unit
+	local local_player = Managers.player and Managers.player:local_player(1)
+	if
+		not local_player
+		or not local_player.player_unit
+		or mod.tracked_deployables[unit]
+		or self._owner_peer_id ~= local_player:peer_id()
+		or self._owner_local_player_id ~= local_player:local_player_id()
+	then
+		return
+	end
+
+	local talent_extension = ScriptUnit.has_extension(local_player.player_unit, "talent_system")
+	local abilities = require("scripts/settings/talent/talent_settings").dauntless.abilities
+
+	if self._vfx.looping then
+		local banner = abilities.banner
+		if talent_extension and talent_extension:has_special_rule("dauntless_banner_network") then
+			for _, deployable in pairs(mod.tracked_deployables) do
+				if deployable.ability_group == "dauntless_banner" then
+					deployable.duration = deployable.duration + banner.network_life_time_restored
+				end
+			end
+		end
+
+		_add_dauntless_deployable(
+			unit,
+			"dauntless_banner",
+			banner.unit_settings.life_time,
+			"content/ui/textures/icons/abilities/hud/dauntless/dauntless_banner"
+		)
+	else
+		local drone = abilities.buff_drone
+		local improved = talent_extension
+			and talent_extension:has_special_rule("dauntless_buff_drone_improved_life_time")
+		local deployable = _add_dauntless_deployable(
+			unit,
+			"dauntless_buff_drone",
+			improved and drone.drone_improved_life_time.improved_duration or drone.duration,
+			"content/ui/textures/icons/abilities/hud/dauntless/dauntless_buff_drone"
+		)
+		if deployable then
+			deployable.paused_at = deployable.start_time
+			deployable.pulses_left = drone.charges
+			deployable.pulse_interval = drone.pulse_interval_t
+		end
+	end
+end
+
+mod:hook_safe("PredictedUnitExtension", "resolve_transform", _on_dauntless_unit_placed)
+mod:hook_safe("PredictedUnitExtension", "server_consumed", _on_dauntless_unit_placed)
+
+mod:hook_safe("PredictedUnitExtension", "destroy", function(self)
+	_remove_deployable(self._unit)
+end)
+
+mod:hook_require("scripts/settings/fx/effect_templates/dauntless_buff_drone_indicator_no_enemies", function(template)
+	mod:hook_safe(template, "start", function(template_data)
+		local deployable = mod.tracked_deployables[template_data.unit]
+		if deployable and deployable.paused_at then
+			deployable.start_time = deployable.start_time + Managers.time:time("gameplay") - deployable.paused_at
+			deployable.paused_at = nil
+		end
+	end)
+
+	mod:hook_safe(template, "stop", function(template_data)
+		local deployable = mod.tracked_deployables[template_data.unit]
+		if deployable and deployable.pulses_left and not deployable.paused_at then
+			deployable.paused_at = Managers.time:time("gameplay")
+		end
+	end)
+end)
+
+mod:hook_require("scripts/settings/fx/effect_templates/dauntless_buff_drone_indicator", function(template)
+	mod:hook_safe(template, "start", function(template_data)
+		local deployable = mod.tracked_deployables[template_data.unit]
+		if deployable and deployable.pulses_left then
+			deployable.pulses_end_time = Managers.time:time("gameplay")
+				+ deployable.pulses_left * deployable.pulse_interval
+			deployable.pulses_left = deployable.pulses_left - 1
+		end
+	end)
+end)
+
+local HOLY_FOG_UNIT = "content/characters/player/human/attachments_combat/smoke_fog/smoke_fog_volume_holy_grenade"
+
+local function _add_holy_grenade(fog_extension, unit, owner_unit)
+	local local_player = Managers.player and Managers.player:local_player(1)
+	if not local_player or not owner_unit or owner_unit ~= local_player.player_unit then
+		return
+	end
+
+	local talent_settings = require("scripts/settings/talent/talent_settings")
+	local deployable = _add_dauntless_deployable(
+		unit,
+		"dauntless_holy_grenade",
+		talent_settings.dauntless.abilities.holy_grenade.duration,
+		"content/ui/textures/icons/abilities/hud/dauntless/dauntless_holy_grenade"
+	)
+	if deployable then
+		deployable.fog_extension = fog_extension
+	end
+end
+
+mod:hook_safe("SmokeFogExtension", "init", function(self, context, unit)
+	if self._smoke_fog_template_name == "holy_grenade_smoke_fog" then
+		_add_holy_grenade(self, unit, self.owner_unit)
+	end
+end)
+
+mod:hook_safe("SmokeFogExtension", "destroy", function(self)
+	_remove_deployable(self._unit)
+end)
+
+mod:hook_safe(
+	"SmokeFogHuskExtension",
+	"init",
+	function(self, context, unit, extension_init_data, game_session, game_object_id)
+		local unit_name_id = GameSession.game_object_field(game_session, game_object_id, "unit_name_id")
+		if NetworkLookup.smoke_fog_unit[unit_name_id] ~= HOLY_FOG_UNIT then
+			return
+		end
+
+		local owner_unit_id = GameSession.game_object_field(game_session, game_object_id, "owner_unit_id")
+		if owner_unit_id ~= NetworkConstants.invalid_game_object_id then
+			_add_holy_grenade(self, unit, Managers.state.unit_spawner:unit(owner_unit_id))
+		end
+	end
+)
+
 local POLL_INTERVAL = 0.05
 
 local function _update_bubble_health(unit, health_extension, game_session, game_object_id, is_server)
@@ -381,10 +566,10 @@ mod.on_all_mods_loaded = function()
 
 			local seg_colors = fill_c._at_segment_colors or (at_state and at_state.segment_colors)
 			local seg_fractions = fill_c._at_segment_fractions or (at_state and at_state.segment_fractions)
-			local notches_per_seg = at_state and at_state.notches_per_seg or 0
+			local has_notches = at_state and at_state.notch_spacing > 0
 			local has_multi = (seg_colors and #seg_colors > 1) or (seg_fractions and #seg_fractions > 1)
 
-			if not has_multi and notches_per_seg <= 0 then
+			if not has_multi and not has_notches then
 				return func(ctx, ...)
 			end
 
@@ -534,7 +719,8 @@ mod.on_all_mods_loaded = function()
 				end
 			end
 
-			if notches_per_seg > 0 and (at_state and (at_state.bar_visible or at_state.timer_visible)) then
+			if has_notches and (at_state.bar_visible or at_state.timer_visible) then
+				local notches_per_seg = mod.get_notch_count(cell_len / (ctx.scale or 1))
 				local notch_c = at_state.notch_color or { 255, 88, 99, 80 }
 				local notch_alpha = (ctx.fill_color and ctx.fill_color[1] or 255) / 255
 				if notch_alpha > 0 then

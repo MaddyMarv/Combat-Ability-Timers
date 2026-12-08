@@ -34,12 +34,47 @@ local function _create_scenegraph()
 end
 
 local MAX_SEGMENTS = 10
-local MAX_NOTCHES = 20
+local MAX_NOTCHES = 60
+local BRACKET_WIDTH = 1.5
+local BRACKET_LINE = 2.25
+local BRACKET_GAP = 12
+local BRACKET_INSET = 6
+local BRACKET_OVERLAP = 3
+
+local RECT_KEYS, BG_KEYS, FILL_KEYS, NOTCH_KEYS = {}, {}, {}, {}
+for i = 1, MAX_SEGMENTS do
+	RECT_KEYS[i] = "rect_" .. i
+	BG_KEYS[i] = "bg_" .. i
+	FILL_KEYS[i] = "fill_" .. i
+end
+for i = 1, MAX_NOTCHES do
+	NOTCH_KEYS[i] = "notch_" .. i
+end
+
+local function _create_notch_passes()
+	local passes = {}
+	for i = 1, MAX_NOTCHES do
+		passes[i] = {
+			pass_type = "rect",
+			style_id = NOTCH_KEYS[i],
+			style = {
+				visible = false,
+				vertical_alignment = "top",
+				horizontal_alignment = "left",
+				color = { 255, 255, 255, 255 },
+				offset = { 0, 0, 5 },
+				size = { 0, 0 },
+			},
+		}
+	end
+	return passes
+end
 
 local function _create_widgets()
 	local bg_passes = {}
 	local fill_passes = {}
-	local notch_passes = {}
+	local blitz_passes = {}
+	local bracket_passes = {}
 
 	for i = 1, MAX_SEGMENTS do
 		bg_passes[i] = {
@@ -64,16 +99,40 @@ local function _create_widgets()
 		}
 	end
 
-	for i = 1, MAX_NOTCHES do
-		notch_passes[i] = {
-			visible = false,
+	for i = 1, MAX_SEGMENTS do
+		blitz_passes[#blitz_passes + 1] = {
 			pass_type = "rect",
-			style_id = "notch_" .. i,
+			style_id = "bg_" .. i,
 			style = {
 				vertical_alignment = "top",
 				horizontal_alignment = "left",
-				color = { 255, 88, 99, 80 },
-				offset = { 0, 0, 5 },
+				color = { 160, 0, 0, 0 },
+				offset = { 0, 0, 0 },
+				size = { 0, 0 },
+			},
+		}
+		blitz_passes[#blitz_passes + 1] = {
+			pass_type = "rect",
+			style_id = "fill_" .. i,
+			style = {
+				vertical_alignment = "top",
+				horizontal_alignment = "left",
+				color = { 255, 255, 255, 255 },
+				offset = { 0, 0, 1 },
+				size = { 0, 0 },
+			},
+		}
+	end
+
+	for i = 1, 3 do
+		bracket_passes[i] = {
+			pass_type = "rect",
+			style_id = "bracket_" .. i,
+			style = {
+				vertical_alignment = "top",
+				horizontal_alignment = "left",
+				color = { 255, 255, 255, 255 },
+				offset = { 0, 0, 10 },
 				size = { 0, 0 },
 			},
 		}
@@ -82,7 +141,10 @@ local function _create_widgets()
 	return {
 		bar_bg = UIWidget.create_definition(bg_passes, "bar"),
 		bar_fill = UIWidget.create_definition(fill_passes, "bar"),
-		bar_notches = UIWidget.create_definition(notch_passes, "bar"),
+		bar_notches = UIWidget.create_definition(_create_notch_passes(), "bar", { visible = false }),
+		blitz_notches = UIWidget.create_definition(_create_notch_passes(), "bar", { visible = false }),
+		blitz_bar = UIWidget.create_definition(blitz_passes, "bar", { visible = false }),
+		rect_bracket = UIWidget.create_definition(bracket_passes, "bar", { visible = false }),
 		bracket = UIWidget.create_definition({
 			{
 				visible = false,
@@ -139,7 +201,6 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 
 	local bar_bg = self._widgets_by_name.bar_bg
 	local bar_fill = self._widgets_by_name.bar_fill
-	local bar_notches = self._widgets_by_name.bar_notches
 	local bracket = self._widgets_by_name.bracket
 
 	local gauge_len = mod:get("gauge_length") or 210
@@ -159,7 +220,6 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 	if show_bar then
 		bar_bg.content.visible = true
 		bar_fill.content.visible = true
-		bar_notches.content.visible = true
 
 		if is_vertical then
 			self:_set_scenegraph_size("bar", bar_h, full_w)
@@ -167,7 +227,9 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 			self:_set_scenegraph_size("bar", full_w, bar_h)
 		end
 
-		if mod:get("show_bracket") ~= false then
+		local blitz = ability_state.blitz
+		local is_stamina_style = mod:get("bracket_style") == "stamina"
+		if mod:get("show_bracket") ~= false and not blitz and not is_stamina_style then
 			bracket.content.visible = true
 			local spacing = 0
 			bracket.style.bracket.size = { full_w + spacing, bar_h }
@@ -188,8 +250,16 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 		local gap = (num_segments > 1) and (ability_state.segment_gap or 3) or 0
 
 		local total_gaps = (num_segments - 1) * gap
-		local seg_len = math.max(1, math.floor((full_w - total_gaps) / num_segments))
+		local main_h = blitz and not is_stamina_style and (bar_h - BRACKET_WIDTH) / 2 or bar_h
+		local seg_len = math.max(1, (full_w - total_gaps) / num_segments)
+		local notch_count = mod.get_notch_count(seg_len)
+		if not blitz and not is_stamina_style then
+			seg_len = math.floor(seg_len)
+		end
 		local src_color = ability_state.bar_color
+		self:_update_blitz(blitz, full_w, main_h, is_vertical, bar_dir, alpha, is_stamina_style)
+		self:_update_rect_bracket(blitz ~= nil, full_w, main_h, is_vertical, alpha, is_stamina_style)
+
 		local charges = ability_state.charges or 0
 		local ready_color = mod:get("ready_charge_color") or { 255, 80, 145, 255 }
 
@@ -212,7 +282,10 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 				end
 			end
 			seg_frac = math.clamp(seg_frac, 0, 1)
-			local fill_size = math.floor(seg_len * seg_frac)
+			local fill_size = seg_len * seg_frac
+			if not blitz and not is_stamina_style then
+				fill_size = math.floor(fill_size)
+			end
 
 			local bg_style = bar_bg.style["rect_" .. i]
 			local fill_style = bar_fill.style["rect_" .. i]
@@ -241,10 +314,10 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 					fill_offset_y = seg_start
 				end
 
-				bg_style.size = { bar_h, seg_len }
+				bg_style.size = { main_h, seg_len }
 				bg_style.offset = { 0, seg_start, 0 }
 
-				fill_style.size = { bar_h, fill_size }
+				fill_style.size = { main_h, fill_size }
 				fill_style.offset = { 0, fill_offset_y, 1 }
 				fill_style.horizontal_alignment = "left"
 				fill_style.vertical_alignment = "top"
@@ -262,13 +335,13 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 					fill_offset_x = seg_start
 				end
 
-				bg_style.size = { seg_len, bar_h }
+				bg_style.size = { seg_len, main_h }
 				bg_style.offset = { seg_start, 0, 0 }
 
-				fill_style.size = { fill_size, bar_h }
+				fill_style.size = { fill_size, main_h }
 				fill_style.offset = { fill_offset_x, 0, 1 }
 				fill_style.horizontal_alignment = "left"
-				fill_style.vertical_alignment = "center"
+				fill_style.vertical_alignment = blitz and "top" or "center"
 			end
 		end
 
@@ -281,76 +354,209 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 			fill_style.color[1] = 0
 		end
 
-		local notches_per_seg = ability_state.notches_per_seg or 0
-		local notch_count = 0
-		local notch_c = ability_state.notch_color or { 255, 88, 99, 80 }
-		local notch_len_pct = ability_state.notch_len_pct or 0.5
-
-		local ui_scale = RESOLUTION_LOOKUP and RESOLUTION_LOOKUP.scale or 1
-		local root_pos_x = 600 + (mod:get("bar_position_x") or 0)
-		local root_pos_y = 654 + (mod:get("bar_position_y") or 0)
-		local notch_thickness = math.max(1, (ability_state.notch_width or 2) / ui_scale)
-
-		if notches_per_seg > 0 then
-			for i = 1, num_segments do
-				local seg_start
-				if is_vertical then
-					if bar_dir == 1 then
-						seg_start = full_w - (i * seg_len + (i - 1) * gap)
-					else
-						seg_start = (i - 1) * (seg_len + gap)
-					end
-				else
-					if bar_dir == 2 then
-						seg_start = full_w - (i * seg_len + (i - 1) * gap)
-					else
-						seg_start = (i - 1) * (seg_len + gap)
-					end
-				end
-
-				for k = 1, notches_per_seg do
-					notch_count = notch_count + 1
-					if notch_count <= MAX_NOTCHES then
-						local notch_style = bar_notches.style["notch_" .. notch_count]
-						local notch_pos = seg_start + math.floor((k / (notches_per_seg + 1)) * seg_len)
-						notch_style.color[1] = (notch_c[1] or 255) * alpha
-						notch_style.color[2] = notch_c[2]
-						notch_style.color[3] = notch_c[3]
-						notch_style.color[4] = notch_c[4]
-
-						local notch_len = math.max(2, math.floor(bar_h * notch_len_pct))
-						if is_vertical then
-							local screen_notch_y = math.round((root_pos_y + notch_pos) * ui_scale) - 1
-							local snapped_offset_y = (screen_notch_y - (root_pos_y * ui_scale)) / ui_scale
-							notch_style.size = { notch_len, notch_thickness }
-							notch_style.offset = { 0, snapped_offset_y, 5 }
-						else
-							local screen_notch_x = math.round((root_pos_x + notch_pos) * ui_scale) - 1
-							local snapped_offset_x = (screen_notch_x - (root_pos_x * ui_scale)) / ui_scale
-							notch_style.size = { notch_thickness, notch_len }
-							notch_style.offset = { snapped_offset_x, 0, 5 }
-						end
-					end
-				end
-			end
-		end
-
-		for m = notch_count + 1, MAX_NOTCHES do
-			local notch_style = bar_notches.style["notch_" .. m]
-			notch_style.size = { 0, 0 }
-			notch_style.color[1] = 0
-		end
+		self:_update_notches(
+			"bar_notches",
+			bar_bg.style,
+			RECT_KEYS,
+			bar_fill.style,
+			RECT_KEYS,
+			num_segments,
+			notch_count,
+			seg_len,
+			main_h,
+			is_vertical,
+			alpha
+		)
 
 		bar_bg.dirty = true
 		bar_fill.dirty = true
-		bar_notches.dirty = true
 		bracket.dirty = true
 	else
+		self:_update_blitz(nil)
+		self._widgets_by_name.rect_bracket.content.visible = false
 		bar_bg.content.visible = false
 		bar_fill.content.visible = false
-		bar_notches.content.visible = false
+		self._widgets_by_name.bar_notches.content.visible = false
 		bracket.content.visible = false
 	end
+end
+
+HudElementAbilityTimerBar._update_blitz = function(
+	self,
+	blitz,
+	length,
+	thickness,
+	is_vertical,
+	direction,
+	alpha,
+	is_stamina_style
+)
+	local widget = self._widgets_by_name.blitz_bar
+	widget.content.visible = blitz ~= nil and blitz.fractions ~= nil
+	if not widget.content.visible then
+		self._widgets_by_name.blitz_notches.content.visible = false
+		return
+	end
+
+	local num_segments = #blitz.fractions
+	local gap = num_segments > 1 and (mod:get("segment_gap") or 3) or 0
+	local segment_length = math.max(1, (length - (num_segments - 1) * gap) / num_segments)
+	local is_reversed = direction == (is_vertical and 1 or 2)
+	local length_axis = is_vertical and 2 or 1
+	local thickness_axis = is_vertical and 1 or 2
+	local bottom_start = thickness + (is_stamina_style and BRACKET_GAP or BRACKET_WIDTH)
+
+	for i = 1, MAX_SEGMENTS do
+		local bg_style = widget.style["bg_" .. i]
+		local fill_style = widget.style["fill_" .. i]
+		local is_used = i <= num_segments
+		bg_style.visible = is_used
+		fill_style.visible = is_used
+
+		if is_used then
+			local fill_length = segment_length * blitz.fractions[i]
+			local start = (i - 1) * (segment_length + gap)
+			local fill_start = start
+			if is_reversed then
+				start = length - start - segment_length
+				fill_start = start + segment_length - fill_length
+			elseif direction == 3 then
+				fill_start = start + (segment_length - fill_length) / 2
+			end
+
+			bg_style.size[length_axis], bg_style.size[thickness_axis] = segment_length, thickness
+			bg_style.offset[length_axis], bg_style.offset[thickness_axis] = start, bottom_start
+			bg_style.color[1] = 160 * alpha
+
+			local color = blitz.colors[i]
+			fill_style.size[length_axis], fill_style.size[thickness_axis] = fill_length, thickness
+			fill_style.offset[length_axis], fill_style.offset[thickness_axis] = fill_start, bottom_start
+			fill_style.color[1] = (color[1] or 255) * alpha
+			fill_style.color[2], fill_style.color[3], fill_style.color[4] = color[2], color[3], color[4]
+		end
+	end
+
+	self:_update_notches(
+		"blitz_notches",
+		widget.style,
+		BG_KEYS,
+		widget.style,
+		FILL_KEYS,
+		num_segments,
+		mod.get_notch_count(segment_length),
+		segment_length,
+		thickness,
+		is_vertical,
+		alpha
+	)
+
+	widget.dirty = true
+end
+
+HudElementAbilityTimerBar._update_notches = function(
+	self,
+	widget_name,
+	bg_styles,
+	bg_keys,
+	fill_styles,
+	fill_keys,
+	num_segments,
+	notch_count,
+	segment_length,
+	thickness,
+	is_vertical,
+	alpha
+)
+	local widget = self._widgets_by_name[widget_name]
+	local per_segment = math.min(notch_count, math.floor(MAX_NOTCHES / num_segments))
+	widget.content.visible = per_segment > 0
+	if per_segment <= 0 then
+		return
+	end
+
+	local ability_state = mod.get_ability_state()
+	local notch_color = ability_state.notch_color
+	local bracket_color = self._widgets_by_name.bracket.style.bracket.color
+	local notch_length = math.min(thickness, math.max(2, thickness * ability_state.notch_len_pct))
+	local ui_scale = RESOLUTION_LOOKUP.scale
+	local max_notch_px = math.floor(segment_length * ui_scale / (per_segment + 1) / 2)
+	local notch_px = math.min(ability_state.notch_width, math.max(1, max_notch_px))
+	local length_axis = is_vertical and 2 or 1
+	local thickness_axis = is_vertical and 1 or 2
+	local root = is_vertical and 654 + (mod:get("bar_position_y") or 0) or 600 + (mod:get("bar_position_x") or 0)
+	local styles = widget.style
+	local count = 0
+
+	for i = 1, num_segments do
+		local bg_offset = bg_styles[bg_keys[i]].offset
+		local fill_style = fill_styles[fill_keys[i]]
+		local fill_start = fill_style.offset[length_axis]
+		local fill_end = fill_start + fill_style.size[length_axis]
+
+		for k = 1, per_segment do
+			count = count + 1
+			local style = styles[NOTCH_KEYS[count]]
+			local center = bg_offset[length_axis] + segment_length * k / (per_segment + 1)
+			local is_filled = center >= fill_start and center <= fill_end
+			local color = is_filled and notch_color or bracket_color
+
+			style.visible = true
+			style.size[length_axis], style.size[thickness_axis] = notch_px / ui_scale, notch_length
+			style.offset[length_axis] = math.round((root + center) * ui_scale - notch_px / 2) / ui_scale - root
+			style.offset[thickness_axis] = bg_offset[thickness_axis]
+			style.color[1] = notch_color[1] * alpha
+			style.color[2], style.color[3], style.color[4] = color[2], color[3], color[4]
+		end
+	end
+
+	for i = count + 1, MAX_NOTCHES do
+		styles[NOTCH_KEYS[i]].visible = false
+	end
+
+	widget.dirty = true
+end
+
+HudElementAbilityTimerBar._update_rect_bracket = function(
+	self,
+	is_pair,
+	length,
+	thickness,
+	is_vertical,
+	alpha,
+	is_stamina_style
+)
+	local widget = self._widgets_by_name.rect_bracket
+	widget.content.visible = mod:get("show_bracket") ~= false and (is_pair or is_stamina_style)
+	if not widget.content.visible then
+		return
+	end
+
+	local inset, line_width, line_start = 0, BRACKET_WIDTH, thickness
+	local side_start, side_length = 0, thickness * 2 + BRACKET_WIDTH
+	if is_stamina_style then
+		local overlap = math.min(BRACKET_OVERLAP, thickness)
+		inset = BRACKET_INSET
+		line_width = BRACKET_LINE
+		line_start = thickness + (BRACKET_GAP - BRACKET_LINE) / 2
+		side_start = thickness - overlap
+		side_length = is_pair and BRACKET_GAP + overlap * 2 or line_start + line_width - side_start
+	end
+
+	local length_axis = is_vertical and 2 or 1
+	local thickness_axis = is_vertical and 1 or 2
+	local color = self._widgets_by_name.bracket.style.bracket.color
+	for i = 1, 3 do
+		local style = widget.style["bracket_" .. i]
+		local is_line = i == 3
+		style.size[length_axis] = is_line and length + inset * 2 or BRACKET_WIDTH
+		style.size[thickness_axis] = is_line and line_width or side_length
+		style.offset[length_axis] = i == 2 and length + inset - BRACKET_WIDTH or -inset
+		style.offset[thickness_axis] = is_line and line_start or side_start
+		style.color[1] = 255 * alpha
+		style.color[2], style.color[3], style.color[4] = color[2], color[3], color[4]
+	end
+
+	widget.dirty = true
 end
 
 HudElementAbilityTimerBar._set_visible = function(self, visible)
@@ -367,6 +573,15 @@ HudElementAbilityTimerBar._set_visible = function(self, visible)
 		end
 		if widgets.bracket then
 			widgets.bracket.content.visible = false
+		end
+		if widgets.blitz_notches then
+			widgets.blitz_notches.content.visible = false
+		end
+		if widgets.blitz_bar then
+			widgets.blitz_bar.content.visible = false
+		end
+		if widgets.rect_bracket then
+			widgets.rect_bracket.content.visible = false
 		end
 	end
 end

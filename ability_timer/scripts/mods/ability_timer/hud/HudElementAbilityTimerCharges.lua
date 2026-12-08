@@ -96,6 +96,7 @@ HudElementAbilityTimerCharges.update = function(self, dt, t, ui_renderer, render
 
 	text_widget.style.text.text_horizontal_alignment = mod:get("charges_text_alignment") or "center"
 	text_widget.style.text.font_size = mod:get("charges_text_size") or 28
+	text_widget.style.text.font_type = mod:get("number_font") or "machine_medium"
 	text_widget.style.text.text_color[1] = 255 * alpha
 
 	text_widget.content.visible = true

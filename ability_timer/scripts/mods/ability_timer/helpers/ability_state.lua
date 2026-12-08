@@ -1,9 +1,12 @@
 local mod = get_mod("ability_timer")
 
+local PlayerUnitStatus = require("scripts/utilities/attack/player_unit_status")
 local TalentSettings = require("scripts/settings/talent/talent_settings")
 
 local COMBAT_ABILITY = "combat_ability"
+local BLITZ_ABILITY = "grenade_ability"
 local MIN_TIME = 0.05
+local MAX_SEGMENTS = 10
 
 local ABILITY_GROUPS = {
 	veteran = {
@@ -116,6 +119,18 @@ local ABILITY_GROUPS = {
 			buff_templates = { "cryptic_chordclaw_consecutive_bonus" },
 		},
 	},
+	dauntless = {
+		dauntless_prayer = {
+			setting_id = "dauntless_ability_prayer",
+			own_buffs_only = true,
+			buff_templates = { "dauntless_prayer", "dauntless_empowering_prayer", "dauntless_prayer_holy" },
+		},
+		dauntless_banner = { setting_id = "dauntless_ability_banner", buff_templates = nil },
+		dauntless_buff_drone = { setting_id = "dauntless_ability_buff_drone", buff_templates = nil },
+		dauntless_holy_grenade = { setting_id = "dauntless_ability_holy_grenade", buff_templates = nil },
+		dauntless_syringe = { setting_id = "dauntless_ability_syringe", buff_templates = nil },
+		dauntless_whip = { setting_id = "dauntless_ability_whip", buff_templates = nil },
+	},
 }
 
 local BASE_COMBAT_ABILITIES = {
@@ -135,6 +150,7 @@ local CLASS_SETTINGS = {
 	adamant = "show_arbites",
 	broker = "show_broker",
 	cryptic = "show_cryptic",
+	dauntless = "show_dauntless",
 }
 
 local bar_color = { 255, 80, 145, 255, _is_at_bar = true }
@@ -158,7 +174,7 @@ local state = {
 	max_charges = 1,
 	segments = 1,
 	segment_gap = 3,
-	bar_notches = 0,
+	notch_spacing = 0,
 	charge_progress = 0,
 	charges_color = charges_color,
 	bubble_visible = false,
@@ -252,7 +268,48 @@ local function _get_max_ability_cooldown(ability_extension)
 	return ability_extension:max_ability_resource(COMBAT_ABILITY)
 end
 
-local function _get_buff_remaining_time(buff_extension, buff_template_names)
+local function _uses_faith(ability_extension)
+	local ability = ability_extension:equipped_abilities()[COMBAT_ABILITY]
+	return ability and ability.usage_cost_type == "resource" and ability.resource_pool_override == COMBAT_ABILITY
+end
+
+local function _get_faith_charges(ability_extension, ability_type)
+	local cost = ability_extension:get_ability_resource_cost_per_use(ability_type)
+	if cost <= 0 then
+		return 1, 1
+	end
+
+	local charges = ability_extension:remaining_ability_resource(COMBAT_ABILITY) / cost
+	local max_charges = math.floor(ability_extension:max_ability_resource(COMBAT_ABILITY) / cost + 0.0001)
+	return charges, max_charges
+end
+
+mod.get_combat_ability_charges = function(ability_extension)
+	local charges, max_charges
+	if _uses_faith(ability_extension) then
+		charges, max_charges = _get_faith_charges(ability_extension, COMBAT_ABILITY)
+	else
+		charges = ability_extension:remaining_ability_charges(COMBAT_ABILITY) or 0
+		max_charges = ability_extension:max_ability_charges(COMBAT_ABILITY)
+	end
+
+	max_charges = (max_charges and max_charges > 0) and max_charges or 1
+	return math.floor(charges + 0.0001), max_charges
+end
+
+local function _get_faith_per_second(ability_extension, buff_extension)
+	local ability = ability_extension:equipped_abilities()[COMBAT_ABILITY]
+	local base_regen = ability.resource_regen_per_second or 1
+	local stat_buffs = buff_extension:stat_buffs()
+	local regen = (base_regen + (stat_buffs.combat_ability_resource_flat_regen or 0))
+		* (stat_buffs.combat_ability_resource_regen_modifier or 1)
+		* (stat_buffs.combat_ability_resource_regen_multiplier or 1)
+	regen = regen - ability_extension:get_ability_resource_cost_per_second(COMBAT_ABILITY)
+
+	return regen > 0.01 and regen or base_regen
+end
+
+local function _get_buff_remaining_time(buff_extension, buff_template_names, owner_unit)
 	local buffs_by_index = buff_template_names and buff_extension._buffs_by_index
 	if not buffs_by_index then
 		return nil, nil
@@ -265,7 +322,10 @@ local function _get_buff_remaining_time(buff_extension, buff_template_names)
 		if template_name then
 			for i = 1, #buff_template_names do
 				if template_name == buff_template_names[i] then
-					if not buff._in_invisibility then
+					if
+						not buff._in_invisibility
+						and (not owner_unit or (buff:owner_unit() or owner_unit) == owner_unit)
+					then
 						local progress = buff:duration_progress() or 1
 						local duration = buff:duration() or template.duration or template.active_duration or 0
 						local remaining = duration * progress
@@ -283,7 +343,21 @@ local function _get_buff_remaining_time(buff_extension, buff_template_names)
 	return best_remaining, best_duration
 end
 
-local function _get_active_deployables()
+local function _get_deployable_remaining(data, t)
+	local fog_extension = data.fog_extension
+	if fog_extension then
+		return fog_extension:remaining_duration(t), fog_extension._is_infinite
+	end
+
+	local remaining = data.duration - ((data.paused_at or t) - data.start_time)
+	if data.paused_at and data.pulses_end_time then
+		remaining = math.min(remaining, data.pulses_end_time - t)
+	end
+
+	return remaining, false
+end
+
+local function _get_active_deployables(ability_group)
 	local deployables = mod.tracked_deployables
 	if not deployables then
 		return {}
@@ -297,8 +371,10 @@ local function _get_active_deployables()
 	local t = time_manager:time("gameplay")
 	local active = {}
 	for unit, data in pairs(deployables) do
-		local remaining = data.duration - (t - data.start_time)
-		if remaining > 0 then
+		local remaining, is_infinite = _get_deployable_remaining(data, t)
+		if data.ability_group and data.ability_group ~= ability_group or is_infinite then
+			data.slot = nil
+		elseif remaining > 0 then
 			active[#active + 1] = {
 				unit = unit,
 				data = data,
@@ -318,6 +394,9 @@ local function _get_active_deployables()
 	end)
 
 	local num_segs = state.segments or 2
+	if ability_group == "dauntless_banner" then
+		num_segs = math.max(num_segs, #active)
+	end
 	local lock_slots = mod:get("lock_charge_slots") == true
 	local ltr = mod:get("consume_order") == "left_to_right"
 
@@ -458,71 +537,57 @@ local function _resolve_bubble(active_deployables)
 	end
 	state.bubble_text = table.concat(parts, " | ")
 
-	if use_color and #bubble_list == 1 then
-		local single_c = _get_bubble_c(bubble_list[1].pct)
-		bubble_color[2], bubble_color[3], bubble_color[4] = single_c[2], single_c[3], single_c[4]
+	local base_color
+	if not use_color then
+		base_color = _color("text_color", { 255, 216, 229, 207 })
+	elseif #bubble_list == 1 then
+		base_color = _get_bubble_c(bubble_list[1].pct)
 	else
-		local custom = mod:get("text_color") or { 255, 17, 90, 239 }
-		bubble_color[2], bubble_color[3], bubble_color[4] = custom[2], custom[3], custom[4]
+		base_color = require("scripts/settings/ui/ui_hud_settings").color_tint_main_2
 	end
+	bubble_color[2], bubble_color[3], bubble_color[4] = base_color[2], base_color[3], base_color[4]
 end
 
-local function _resolve_charges(ability_extension)
-	local max_charges = state.max_charges
-	local charges = state.charges
+local function _are_charges_shown(max_charges)
+	return mod:get("show_charges") ~= false and (max_charges > 1 or mod:get("always_show_charges") ~= false)
+end
 
-	if mod:get("show_charges") == false then
-		return
-	end
-	if max_charges <= 1 and mod:get("always_show_charges") == false then
-		return
-	end
-
-	state.charges_visible = true
-
+local function _apply_charges_color(charges, max_charges, color)
+	local src
 	if mod:get("use_progress_color_text") ~= false then
 		local frac = (max_charges > 0) and (charges / max_charges) or 0
 		local c_high = mod:get("high_color") or { 255, 80, 145, 255 }
 		local c_mid = mod:get("mid_color") or { 255, 255, 115, 80 }
 		local c_low = mod:get("low_color") or { 255, 249, 69, 69 }
-		local src = (frac == 1 and c_high) or (frac == 0 and c_low) or c_mid
-		charges_color[2], charges_color[3], charges_color[4] = src[2], src[3], src[4]
+		src = (frac == 1 and c_high) or (frac == 0 and c_low) or c_mid
 	else
-		local custom = mod:get("text_color") or { 255, 80, 145, 255 }
-		charges_color[2], charges_color[3], charges_color[4] = custom[2], custom[3], custom[4]
+		src = mod:get("text_color") or { 255, 80, 145, 255 }
+	end
+	color[2], color[3], color[4] = src[2], src[3], src[4]
+end
+
+local function _resolve_charges()
+	if _are_charges_shown(state.max_charges) then
+		state.charges_visible = true
+		_apply_charges_color(state.charges, state.max_charges, charges_color)
 	end
 end
 
 local function _get_active_color(frac)
 	local c = { 255, 80, 145, 255 }
-	if mod:get("use_progress_color") ~= false then
-		_apply_progress_color(frac, c)
-	else
-		local custom = mod:get("bar_color") or { 255, 80, 145, 255 }
-		c[2], c[3], c[4] = custom[2], custom[3], custom[4]
-	end
+	_apply_progress_color(frac, c)
 	return c
 end
 
 local function _get_peril_color(frac)
 	local c = { 255, 255, 255, 255 }
-	if mod:get("scriers_use_progress_color") ~= false then
-		_apply_peril_color(frac, c)
-	else
-		local custom = mod:get("scriers_static_color") or { 255, 255, 105, 180 }
-		c[2], c[3], c[4] = custom[2], custom[3], custom[4]
-	end
+	_apply_peril_color(frac, c)
 	return c
 end
 
 local function _get_cooldown_color(frac)
 	local c = { 255, 255, 255, 255 }
-	if mod:get("cooldown_use_progress_color") ~= false then
-		_apply_cooldown_color(frac, c)
-	else
-		local custom = mod:get("cooldown_color") or { 255, 120, 70, 255 }
-		c[2], c[3], c[4] = custom[2], custom[3], custom[4]
-	end
+	_apply_cooldown_color(frac, c)
 	return c
 end
 
@@ -545,7 +610,8 @@ local function _resolve_timer(
 		return
 	end
 
-	local buff_remaining, buff_duration = _get_buff_remaining_time(buff_extension, tracked.buff_templates)
+	local buff_remaining, buff_duration =
+		_get_buff_remaining_time(buff_extension, tracked.buff_templates, tracked.own_buffs_only and player_unit or nil)
 	local mode = "active"
 
 	if archetype_name == "cryptic" and ability_group == "cryptic_precision_stance" then
@@ -590,6 +656,17 @@ local function _resolve_timer(
 	local charge_progress = ability_extension:get_ability_resource_regen_progress(COMBAT_ABILITY) or 0
 	if ability_extension:is_ability_resource_regen_paused(COMBAT_ABILITY) then
 		charge_progress = 0
+	end
+
+	local cooldown_rate = 1
+	if _uses_faith(ability_extension) then
+		local faith = ability_extension:remaining_ability_resource(COMBAT_ABILITY)
+		max_charge_cd = ability_extension:get_ability_resource_cost_per_use(COMBAT_ABILITY)
+		missing_total = math.max(0, state.max_charges * max_charge_cd - faith)
+		missing_charge = missing_total > 0 and math.max(0, (state.charges + 1) * max_charge_cd - faith) or 0
+		charge_progress = max_charge_cd > 0 and 1 - missing_charge / max_charge_cd or 1
+		cooldown_rate = _get_faith_per_second(ability_extension, buff_extension)
+		uses_charges = true
 	end
 
 	local is_smooth = mod:get("cooldown_display_mode") ~= "full"
@@ -1045,15 +1122,16 @@ local function _resolve_timer(
 	end
 
 	if state.timer_visible then
+		local display_rate = mode == "cooldown" and cooldown_rate or 1
 		state.bar_visible = true
-		state.remaining = display_remaining or 0
-		state.duration = display_duration or 0
+		state.remaining = (display_remaining or 0) / display_rate
+		state.duration = (display_duration or 0) / display_rate
 		state.mode = mode
 		state.timer_text = string.format(mod:get("show_decimals") ~= false and "%.1f" or "%d", state.remaining)
 	end
 
-	state.cooldown_remaining = missing_charge or 0
-	state.cooldown_duration = max_charge_cd or 0
+	state.cooldown_remaining = (missing_charge or 0) / cooldown_rate
+	state.cooldown_duration = (max_charge_cd or 0) / cooldown_rate
 	state.cooldown_fraction = (max_charge_cd and max_charge_cd > 0)
 			and math.clamp(1 - (missing_charge / max_charge_cd), 0, 1)
 		or charge_progress
@@ -1082,7 +1160,10 @@ local function _resolve_timer(
 		bar_color[2], bar_color[3], bar_color[4] = seg_colors[1][2], seg_colors[1][3], seg_colors[1][4]
 	end
 
-	if mode == "cooldown" then
+	if mod:get("use_progress_color_text") == false then
+		local c = _color("text_color", { 255, 216, 229, 207 })
+		text_color[2], text_color[3], text_color[4] = c[2], c[3], c[4]
+	elseif mode == "cooldown" then
 		local cd_prog = (state.duration and state.duration > 0)
 				and math.clamp(1 - (state.remaining / state.duration), 0, 1)
 			or state.fraction
@@ -1091,26 +1172,252 @@ local function _resolve_timer(
 	elseif mode == "ready" then
 		text_color[2], text_color[3], text_color[4] = ready_color[2], ready_color[3], ready_color[4]
 	elseif mode == "peril" then
-		if mod:get("scriers_use_progress_color") ~= false then
-			_apply_peril_color(state.fraction, text_color)
-		else
-			local p_color = mod:get("scriers_static_color") or { 255, 255, 105, 180 }
-			text_color[2], text_color[3], text_color[4] = p_color[2], p_color[3], p_color[4]
-		end
+		_apply_peril_color(state.fraction, text_color)
 	else
-		if mod:get("use_progress_color_text") ~= false then
-			local dur_frac = (state.duration and state.duration > 0)
-					and math.clamp(state.remaining / state.duration, 0, 1)
-				or 0
-			_apply_progress_color(dur_frac, text_color)
-		else
-			local c = mod:get("text_color") or { 255, 17, 90, 239 }
-			text_color[2], text_color[3], text_color[4] = c[2], c[3], c[4]
-		end
+		local dur_frac = (state.duration and state.duration > 0) and math.clamp(state.remaining / state.duration, 0, 1)
+			or 0
+		_apply_progress_color(dur_frac, text_color)
 	end
 end
 
+local function _by_start_time(a, b)
+	return a.start_time < b.start_time
+end
+
+local function _get_blitz_timers(player_unit, ability_group, tracked)
+	local timers = {}
+	local t = Managers.time:time("gameplay")
+	for unit, data in pairs(mod.tracked_deployables) do
+		if data.ability_group == ability_group then
+			local remaining, is_infinite = _get_deployable_remaining(data, t)
+			if remaining <= 0 then
+				mod.tracked_deployables[unit] = nil
+			elseif not is_infinite then
+				timers[#timers + 1] = { remaining = remaining, duration = data.duration, start_time = data.start_time }
+			end
+		end
+	end
+	table.sort(timers, _by_start_time)
+
+	local buff_extension = tracked.buff_templates and ScriptUnit.has_extension(player_unit, "buff_system")
+	if buff_extension then
+		local remaining, duration = _get_buff_remaining_time(buff_extension, tracked.buff_templates, player_unit)
+		if remaining and remaining >= MIN_TIME then
+			timers[#timers + 1] = { remaining = remaining, duration = duration }
+		end
+	end
+
+	return timers
+end
+
+local blitz_cooldown_start = nil
+local blitz_cooldown_charges = nil
+
+local function _get_blitz_cooldown_progress(missing, cost, charges)
+	if mod:get("cooldown_display_mode") == "full" then
+		blitz_cooldown_start = nil
+		return math.clamp(1 - missing / cost, 0, 1)
+	end
+
+	if not blitz_cooldown_start or charges ~= blitz_cooldown_charges or missing > blitz_cooldown_start then
+		blitz_cooldown_start = missing
+		blitz_cooldown_charges = charges
+	end
+	return math.clamp(1 - missing / blitz_cooldown_start, 0, 1)
+end
+
+local function _get_soonest_timer(timers)
+	local soonest = timers[1]
+	for i = 2, #timers do
+		if timers[i].remaining < soonest.remaining then
+			soonest = timers[i]
+		end
+	end
+	return soonest
+end
+
+local function _get_idle_segments(ready_color)
+	local num_segments = state.segments
+	local fractions = {}
+	local colors = {}
+	for i = 1, num_segments do
+		if num_segments == 1 then
+			fractions[i] = state.charges / math.max(1, state.max_charges)
+		else
+			fractions[i] = i <= state.charges and 1 or 0
+		end
+		colors[i] = ready_color
+	end
+	return fractions, colors
+end
+
+local function _get_blitz_segments(timers, charges, max_charges, has_cooldown, progress)
+	local fractions = {}
+	local colors = {}
+	if #timers > 0 then
+		for i = 1, math.min(#timers, MAX_SEGMENTS) do
+			fractions[i] = math.clamp(timers[i].remaining / timers[i].duration, 0, 1)
+			colors[i] = _get_active_color(fractions[i])
+		end
+		return fractions, colors
+	end
+
+	local ready_color = _color("ready_charge_color", { 255, 80, 145, 255 })
+	local is_until_full = (mod:get("cooldown_target_bar") or "until_full") == "until_full" and max_charges > 1
+	if is_until_full and mod:get("segment_bar") ~= false then
+		for i = 1, math.min(max_charges, MAX_SEGMENTS) do
+			if i <= charges then
+				fractions[i] = 1
+				colors[i] = ready_color
+			else
+				fractions[i] = has_cooldown and i == charges + 1 and progress or 0
+				colors[i] = _get_cooldown_color(fractions[i])
+			end
+		end
+	elseif has_cooldown then
+		fractions[1] = is_until_full and (charges + progress) / max_charges or progress
+		colors[1] = _get_cooldown_color(progress)
+	else
+		fractions[1] = charges / math.max(1, max_charges)
+		colors[1] = ready_color
+	end
+	return fractions, colors
+end
+
+local function _set_bar_segments(fractions, colors)
+	local total = 0
+	for i = 1, #fractions do
+		total = total + fractions[i]
+	end
+
+	state.segments = #fractions
+	state.fraction = total / #fractions
+	state.segment_fractions = fractions
+	state.segment_colors = colors
+	bar_color[2], bar_color[3], bar_color[4] = colors[1][2], colors[1][3], colors[1][4]
+	bar_color._at_segment_fractions = fractions
+	bar_color._at_segment_colors = colors
+end
+
+local function _get_blitz_timer(player_unit, ability_extension, timers, cost, max_charges, missing_charge, progress)
+	if #timers > 0 then
+		local soonest = _get_soonest_timer(timers)
+		local color = _get_active_color(math.clamp(soonest.remaining / soonest.duration, 0, 1))
+		return soonest.remaining, soonest.duration, "active", color
+	end
+
+	local is_until_full = mod:get("cooldown_target_timer") == "until_full"
+	local faith = ability_extension:remaining_ability_resource(COMBAT_ABILITY)
+	local missing = is_until_full and max_charges * cost - faith or missing_charge
+	local full = is_until_full and max_charges * cost or cost
+	local buff_extension = ScriptUnit.has_extension(player_unit, "buff_system")
+	local rate = _get_faith_per_second(ability_extension, buff_extension)
+	return missing / rate, full / rate, "cooldown", _get_cooldown_color(progress)
+end
+
+local function _resolve_blitz_bar(player_unit, ability_extension, timers, charges, max_charges, is_combat_shown)
+	local cost = ability_extension:get_ability_resource_cost_per_use(BLITZ_ABILITY)
+	local faith = ability_extension:remaining_ability_resource(COMBAT_ABILITY)
+	local missing_charge = charges < max_charges and math.max(0, (charges + 1) * cost - faith) or 0
+	local has_cooldown = mod:get("track_cooldown") ~= false and missing_charge > MIN_TIME
+	local is_running = #timers > 0 or has_cooldown
+
+	if not has_cooldown then
+		blitz_cooldown_start = nil
+	end
+	if not state.bar_visible and not is_running and not mod:get("always_show_bar") then
+		return
+	end
+
+	local progress = has_cooldown and _get_blitz_cooldown_progress(missing_charge, cost, charges) or 1
+	local fractions, colors = _get_blitz_segments(timers, charges, max_charges, has_cooldown, progress)
+	local timer_text = ""
+	local remaining, duration, mode, color
+	if is_running then
+		remaining, duration, mode, color =
+			_get_blitz_timer(player_unit, ability_extension, timers, cost, max_charges, missing_charge, progress)
+		timer_text = string.format(mod:get("show_decimals") ~= false and "%.1f" or "%d", remaining)
+		if mod:get("use_progress_color_text") == false then
+			color = _color("text_color", { 255, 216, 229, 207 })
+		end
+	end
+
+	if is_combat_shown then
+		local blitz = state.blitz
+		blitz.fractions = fractions
+		blitz.colors = colors
+		blitz.timer_text = timer_text
+		blitz.text_color = color
+		if not state.bar_visible then
+			_set_bar_segments(_get_idle_segments(_color("ready_charge_color", { 255, 80, 145, 255 })))
+		end
+	else
+		_set_bar_segments(fractions, colors)
+		if is_running then
+			state.timer_visible = true
+			state.remaining = remaining
+			state.duration = duration
+			state.mode = mode
+			state.timer_text = timer_text
+			text_color[2], text_color[3], text_color[4] = color[2], color[3], color[4]
+		end
+	end
+
+	state.bar_visible = true
+	state.mode = state.mode or "ready"
+end
+
+local function _resolve_blitz(player_unit, ability_extension, is_combat_shown)
+	if mod:get("show_dauntless") == false then
+		return
+	end
+
+	local blitz_ability = ability_extension:equipped_abilities()[BLITZ_ABILITY]
+	local ability_group = blitz_ability and blitz_ability.ability_group
+	local tracked = ability_group and ABILITY_GROUPS.dauntless[ability_group]
+	if not tracked or mod:get(tracked.setting_id) == false then
+		return
+	end
+
+	local charges, max_charges = _get_faith_charges(ability_extension, BLITZ_ABILITY)
+	charges = math.floor(charges + 0.0001)
+	if is_combat_shown then
+		local charges_color = { 255, 255, 255, 255 }
+		_apply_charges_color(charges, max_charges, charges_color)
+		state.blitz = {
+			charges = charges,
+			charges_visible = _are_charges_shown(max_charges),
+			charges_color = charges_color,
+		}
+	else
+		state.charges = charges
+		state.max_charges = max_charges
+		_resolve_charges()
+	end
+
+	local timers = _get_blitz_timers(player_unit, ability_group, tracked)
+	_resolve_blitz_bar(player_unit, ability_extension, timers, charges, max_charges, is_combat_shown)
+end
+
+local function _resolve_notches()
+	state.notch_spacing = mod:get("show_notches") ~= false and (mod:get("notch_spacing") or 25) or 0
+	state.notch_len_pct = (mod:get("notch_length") or 40) / 100
+	state.notch_width = math.max(1, tonumber(mod:get("notch_width")) or 2)
+	state.notch_color = _color("notch_color", { 255, 35, 25, 55 })
+end
+
+mod.get_notch_count = function(segment_length)
+	local spacing = state.notch_spacing
+	return spacing > 0 and math.max(1, math.round(segment_length / spacing) - 1) or 0
+end
+
+local function _is_hogtied(player_unit)
+	local unit_data_extension = ScriptUnit.has_extension(player_unit, "unit_data_system")
+	return unit_data_extension and PlayerUnitStatus.is_hogtied(unit_data_extension:read_component("character_state"))
+end
+
 local function _resolve()
+	state.blitz = nil
 	state.bar_visible = false
 	state.timer_visible = false
 	state.remaining = 0
@@ -1123,8 +1430,7 @@ local function _resolve()
 	state.max_charges = 1
 	state.segments = 1
 	state.segment_gap = mod:get("segment_gap") or 3
-	state.bar_notches = 0
-	state.notches_per_seg = 0
+	state.notch_spacing = 0
 	state.notch_len_pct = 0.5
 	state.notch_width = 2
 	state.notch_color = nil
@@ -1151,7 +1457,7 @@ local function _resolve()
 
 	local player = Managers.player:local_player(1)
 	local player_unit = player and player.player_unit
-	if not player_unit or not ALIVE[player_unit] then
+	if not player_unit or not HEALTH_ALIVE[player_unit] or _is_hogtied(player_unit) then
 		fixed_active_cd_slot = nil
 		fixed_queued_cd_slots = {}
 		fixed_ready_slots = {}
@@ -1166,9 +1472,7 @@ local function _resolve()
 		return
 	end
 
-	local raw_max = ability_extension:max_ability_charges(COMBAT_ABILITY)
-	local max_charges = (raw_max and raw_max > 0) and raw_max or 1
-	local charges = math.floor((ability_extension:remaining_ability_charges(COMBAT_ABILITY) or 0) + 0.0001)
+	local charges, max_charges = mod.get_combat_ability_charges(ability_extension)
 
 	state.charges = charges
 	state.max_charges = max_charges
@@ -1179,7 +1483,6 @@ local function _resolve()
 	else
 		state.segments = 1
 	end
-	state.bar_notches = tonumber(mod:get("bar_notches")) or 0
 
 	local archetype_name = player:archetype_name()
 	local equipped = ability_extension:equipped_abilities()
@@ -1188,6 +1491,10 @@ local function _resolve()
 	local per_class = ABILITY_GROUPS[archetype_name]
 	local tracked = per_class and ability_group and per_class[ability_group]
 	if not tracked then
+		if archetype_name == "dauntless" then
+			_resolve_blitz(player_unit, ability_extension, false)
+			_resolve_notches()
+		end
 		return
 	end
 
@@ -1198,11 +1505,11 @@ local function _resolve()
 	local default_setting_id = combat_ability and BASE_COMBAT_ABILITIES[combat_ability.name]
 	local setting_id = default_setting_id or tracked.setting_id
 	local ability_enabled = mod:get(setting_id) ~= false
-	local active_deployables = _get_active_deployables()
+	local active_deployables = _get_active_deployables(ability_group)
 
 	if ability_enabled then
 		_resolve_bubble(active_deployables)
-		_resolve_charges(ability_extension)
+		_resolve_charges()
 	end
 
 	local buff_extension = ScriptUnit.has_extension(player_unit, "buff_system")
@@ -1241,13 +1548,11 @@ local function _resolve()
 		bar_color._is_at_bar = true
 	end
 
-	local total_notches = tonumber(mod:get("bar_notches")) or 0
-	local num_segs = state.segments or 1
-	state.bar_notches = total_notches
-	state.notches_per_seg = (num_segs > 0) and math.floor(total_notches / num_segs) or 0
-	state.notch_len_pct = (mod:get("notch_length") or 50) / 100
-	state.notch_width = math.max(1, tonumber(mod:get("notch_width")) or 2)
-	state.notch_color = mod:get("notch_color") or { 255, 88, 99, 80 }
+	if archetype_name == "dauntless" then
+		_resolve_blitz(player_unit, ability_extension, ability_enabled)
+	end
+
+	_resolve_notches()
 end
 
 mod.get_ability_state = function()

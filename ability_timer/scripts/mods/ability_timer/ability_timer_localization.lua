@@ -79,6 +79,9 @@ return {
 		en = "Special Mechanics",
 		["zh-cn"] = "特殊机制",
 	},
+	group_text_color = {
+		en = "Text Color",
+	},
 	group_display_colors_static = {
 		en = "Active Duration Colors",
 		["zh-cn"] = "活动时长颜色",
@@ -123,36 +126,20 @@ return {
 		en = "Positions",
 		["zh-cn"] = "位置",
 	},
-	use_progress_color = {
-		en = "Use progress color (Bar)",
-		["zh-cn"] = "使用进度颜色（进度条）",
-	},
-	use_progress_color_description = {
-		en = "When enabled, bar color transitions between High, Mid, and Low colors based on remaining duration. When disabled, uses the Static Bar Color.",
-		["zh-cn"] = "启用后，进度条颜色会根据剩余持续时间在“高”、“中”、“低”颜色之间过渡。禁用后，使用静态进度条颜色。",
-	},
 	use_progress_color_text = {
 		en = "Use progress color (Text)",
 		["zh-cn"] = "使用进度颜色（文本）",
 	},
 	use_progress_color_text_description = {
-		en = "When enabled, timer text transitions between High, Mid, and Low colors based on remaining duration. When disabled, uses the Static Text Color.",
+		en = "Text changes color with the timer. Turn off to use the Static Text Color for all text.",
 		["zh-cn"] = "启用后，计时器文本会根据剩余持续时间在“高”、“中”、“低”颜色之间过渡。禁用后，使用静态文本颜色。",
 	},
-	bar_color = {
-		en = "Static Bar Color (Without Progress Color)",
-		["zh-cn"] = "静态进度条颜色（不使用进度颜色）",
-	},
-	bar_color_description = {
-		en = "Solid color used for the bar when 'Use progress color (Bar)' is disabled.",
-		["zh-cn"] = "当“使用进度颜色（进度条）”被禁用时，用于进度条的纯色。",
-	},
 	text_color = {
-		en = "Static Text Color (Without Progress Color)",
-		["zh-cn"] = "静态文本颜色（不使用进度颜色）",
+		en = "Static Text Color",
+		["zh-cn"] = "静态文本颜色",
 	},
 	text_color_description = {
-		en = "Solid color used for timer and charges text when 'Use progress color (Text)' is disabled.",
+		en = "Color for all text when 'Use progress color (Text)' is off.",
 		["zh-cn"] = "当“使用进度颜色（文本）”被禁用时，用于计时器和充能文本的纯色。",
 	},
 	high_color = {
@@ -183,14 +170,6 @@ return {
 		en = "Default Cooldown Color",
 		["zh-cn"] = "默认冷却时间颜色",
 	},
-	scriers_use_progress_color = {
-		en = "Use progress color",
-		["zh-cn"] = "使用进度颜色",
-	},
-	scriers_static_color = {
-		en = "Static Peril Color",
-		["zh-cn"] = "静态危机值颜色",
-	},
 	track_cooldown = {
 		en = "Track cooldown",
 		["zh-cn"] = "追踪冷却时间",
@@ -198,14 +177,6 @@ return {
 	cooldown_display_mode = {
 		en = "Cooldown display mode",
 		["zh-cn"] = "冷却时间显示模式",
-	},
-	cooldown_color = {
-		en = "Static Cooldown Color",
-		["zh-cn"] = "静态冷却时间颜色",
-	},
-	cooldown_use_progress_color = {
-		en = "Use progress color for cooldown",
-		["zh-cn"] = "冷却时间使用进度颜色",
 	},
 	cooldown_low_color = {
 		en = "Cooldown Start Color (0%%)",
@@ -287,29 +258,12 @@ return {
 		en = "Always Show Bar",
 		["zh-cn"] = "始终显示进度条",
 	},
-	bar_notches = {
+	show_notches = {
 		en = "Bar Notches",
 		["zh-cn"] = "进度条刻度",
 	},
-	notches_none = {
-		en = "None (Solid)",
-		["zh-cn"] = "无（实心）",
-	},
-	notches_2 = {
-		en = "2 Notches",
-		["zh-cn"] = "2 个刻度",
-	},
-	notches_3 = {
-		en = "3 Notches",
-		["zh-cn"] = "3 个刻度",
-	},
-	notches_4 = {
-		en = "4 Notches",
-		["zh-cn"] = "4 个刻度",
-	},
-	notches_6 = {
-		en = "6 Notches",
-		["zh-cn"] = "6 个刻度",
+	notch_spacing = {
+		en = "Notch Spacing",
 	},
 	notch_color = {
 		en = "Notch Color",
@@ -519,6 +473,9 @@ return {
 		en = "Skitarii",
 		["zh-cn"] = "护教军",
 	},
+	ability_filters_dauntless = {
+		en = "Dauntless",
+	},
 	show_veteran = {
 		en = "Veteran",
 		["zh-cn"] = "老兵",
@@ -546,6 +503,9 @@ return {
 	show_cryptic = {
 		en = "Skitarii",
 		["zh-cn"] = "护教军",
+	},
+	show_dauntless = {
+		en = "Dauntless",
 	},
 	veteran_ability_default = {
 		en = "Starter Ability (Volley Fire)",
@@ -654,5 +614,104 @@ return {
 	cryptic_ability_chordclaw = {
 		en = "Chordclaw Strike",
 		["zh-cn"] = "共鸣爪击",
+	},
+	bracket_style = {
+		en = "Bracket Style",
+	},
+	bracket_style_stamina = {
+		en = "Stamina Bar",
+	},
+	bracket_style_classic = {
+		en = "Classic",
+	},
+	number_font = {
+		en = "Number Font",
+	},
+	number_font_proxima_nova_bold = {
+		en = "Proxima Nova Bold (Default)",
+	},
+	number_font_proxima_nova_medium = {
+		en = "Proxima Nova Medium",
+	},
+	number_font_proxima_nova_light = {
+		en = "Proxima Nova Light",
+	},
+	number_font_machine_medium = {
+		en = "Machine Medium",
+	},
+	number_font_itc_novarese_medium = {
+		en = "ITC Novarese Medium",
+	},
+	number_font_itc_novarese_bold = {
+		en = "ITC Novarese Bold",
+	},
+	number_font_friz_quadrata = {
+		en = "Friz Quadrata",
+	},
+	number_font_rexlia = {
+		en = "Rexlia",
+	},
+	number_font_mono_tide_light = {
+		en = "Mono Tide Light",
+	},
+	number_font_mono_tide_regular = {
+		en = "Mono Tide Regular",
+	},
+	number_font_mono_tide_medium = {
+		en = "Mono Tide Medium",
+	},
+	number_font_mono_tide_bold = {
+		en = "Mono Tide Bold",
+	},
+	number_font_arial = {
+		en = "Arial",
+	},
+	position_settings_dauntless_blitz_timer = {
+		en = "2nd Sister Ability Timer Position",
+	},
+	position_settings_dauntless_blitz_charges = {
+		en = "2nd Sister Ability Charges Position",
+	},
+	dauntless_blitz_timer_x = {
+		en = "2nd Sister Ability Timer X offset",
+	},
+	dauntless_blitz_timer_y = {
+		en = "2nd Sister Ability Timer Y offset",
+	},
+	dauntless_blitz_charges_x = {
+		en = "2nd Sister Ability Charges X offset",
+	},
+	dauntless_blitz_charges_y = {
+		en = "2nd Sister Ability Charges Y offset",
+	},
+	dauntless_blitz_timer_text_size = {
+		en = "Text size",
+	},
+	dauntless_blitz_timer_text_alignment = {
+		en = "Text alignment",
+	},
+	dauntless_blitz_charges_text_size = {
+		en = "Text size",
+	},
+	dauntless_blitz_charges_text_alignment = {
+		en = "Text alignment",
+	},
+	dauntless_ability_prayer = {
+		en = "Shield of Aversion",
+	},
+	dauntless_ability_banner = {
+		en = "Icon of Purity",
+	},
+	dauntless_ability_buff_drone = {
+		en = "Auto-Broadcaster",
+	},
+	dauntless_ability_holy_grenade = {
+		en = "Sanctification Grenade",
+	},
+	dauntless_ability_syringe = {
+		en = "Chirurgeon's Tools",
+	},
+	dauntless_ability_whip = {
+		en = "Neural Whip",
 	},
 }

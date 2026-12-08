@@ -103,6 +103,7 @@ HudElementAbilityTimerText.update = function(self, dt, t, ui_renderer, render_se
 		text_widget.content.visible = true
 		text_widget.style.text.text_horizontal_alignment = mod:get("timer_text_alignment") or "center"
 		text_widget.style.text.font_size = mod:get("timer_text_size") or 28
+		text_widget.style.text.font_type = mod:get("number_font") or "machine_medium"
 		text_widget.content.text = ability_state.timer_text
 
 		local text_color = text_widget.style.text.text_color
