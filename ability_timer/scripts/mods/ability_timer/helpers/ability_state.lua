@@ -393,10 +393,7 @@ local function _get_active_deployables(ability_group)
 		return a.start_time < b.start_time
 	end)
 
-	local num_segs = state.segments or 2
-	if ability_group == "dauntless_banner" then
-		num_segs = math.max(num_segs, #active)
-	end
+	local num_segs = math.max(state.segments, #active)
 	local lock_slots = mod:get("lock_charge_slots") == true
 	local ltr = mod:get("consume_order") == "left_to_right"
 
@@ -439,7 +436,9 @@ local function _get_active_deployables(ability_group)
 				s = s or math.min(i, num_segs)
 				used_slots[s] = true
 				d.slot = s
-				d.data.slot = s
+				if num_segs > 1 then
+					d.data.slot = s
+				end
 			end
 		end
 	end
@@ -711,7 +710,8 @@ local function _resolve_timer(
 	local charges = state.charges or 0
 	local num_segs = state.segments or 1
 
-	if num_active >= 2 and num_segs < num_active then
+	local independent = mod:get("independent_charge_tracking") ~= false
+	if independent and num_segs < num_active then
 		num_segs = num_active
 		state.segments = num_segs
 	end
@@ -722,8 +722,6 @@ local function _resolve_timer(
 	local seg_colors = {}
 	local display_remaining = nil
 	local display_duration = nil
-
-	local independent = mod:get("independent_charge_tracking") ~= false
 
 	if independent and num_segs > 1 then
 		local ltr = _is_left_to_right()
