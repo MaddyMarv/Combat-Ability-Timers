@@ -8,6 +8,7 @@ HUD countdown timer showing the active duration of your combat ability.
 - Show 2nd Ability Bar
 - Show ability charges
 - Always show charges (even at 1 or 0)
+- Hide charges when full
 - Show bracket
 - Bracket Style [Stamina Bar, Classic]
 - Show decimals

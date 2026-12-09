@@ -552,8 +552,10 @@ local function _resolve_bubble(active_deployables)
 	bubble_color[2], bubble_color[3], bubble_color[4] = base_color[2], base_color[3], base_color[4]
 end
 
-local function _are_charges_shown(max_charges)
-	return mod:get("show_charges") ~= false and (max_charges > 1 or mod:get("always_show_charges") ~= false)
+local function _are_charges_shown(charges, max_charges)
+	return mod:get("show_charges") ~= false
+		and (max_charges > 1 or mod:get("always_show_charges") ~= false)
+		and not (charges >= max_charges and mod:get("hide_charges_when_full"))
 end
 
 local function _apply_charges_color(charges, max_charges, color)
@@ -571,7 +573,7 @@ local function _apply_charges_color(charges, max_charges, color)
 end
 
 local function _resolve_charges()
-	if _are_charges_shown(state.max_charges) then
+	if _are_charges_shown(state.charges, state.max_charges) then
 		state.charges_visible = true
 		_apply_charges_color(state.charges, state.max_charges, charges_color)
 	end
@@ -1534,7 +1536,7 @@ local function _resolve_blitz(player_unit, ability_extension, is_combat_shown)
 		_apply_charges_color(charges, max_charges, charges_color)
 		state.blitz = {
 			charges = charges,
-			charges_visible = _are_charges_shown(max_charges),
+			charges_visible = _are_charges_shown(charges, max_charges),
 			charges_color = charges_color,
 		}
 	else

@@ -439,6 +439,14 @@ return {
 		en = "Always show charges (even at 1 or 0)",
 		["zh-cn"] = "始终显示充能数（即使为 1 或 0）",
 	},
+	hide_charges_when_full = {
+		en = "Hide charges when full",
+		["zh-cn"] = "充能已满时隐藏充能数",
+	},
+	hide_charges_when_full_description = {
+		en = "Hides the charge count while every charge is ready.",
+		["zh-cn"] = "所有充能就绪时隐藏充能数。",
+	},
 	class_filters = {
 		en = "Class filters",
 		["zh-cn"] = "职业过滤器",

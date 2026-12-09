@@ -83,6 +83,12 @@ local widgets = {
 						default_value = true,
 					},
 					{
+						setting_id = "hide_charges_when_full",
+						display_name = mod:localize("hide_charges_when_full"),
+						type = "checkbox",
+						default_value = false,
+					},
+					{
 						setting_id = "show_bracket",
 						display_name = mod:localize("show_bracket"),
 						type = "checkbox",
