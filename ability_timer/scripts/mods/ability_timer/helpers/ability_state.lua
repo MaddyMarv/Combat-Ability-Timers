@@ -187,8 +187,6 @@ local last_resolve_time = nil
 local cooldown_start_value = nil
 local charge_cooldown_start = nil
 local slot_cooldown_start = {}
-local last_cooldown_start = nil
-local last_cooldown_charges = nil
 local fixed_active_cd_slot = nil
 local fixed_queued_cd_slots = {}
 local fixed_ready_slots = {}
@@ -973,11 +971,6 @@ local function _resolve_timer(
 						cd_slot_used = slot_idx
 						local s_prog
 						if is_smooth then
-							if last_cooldown_charges and charges <= last_cooldown_charges then
-								slot_cooldown_start[slot_idx] = last_cooldown_start
-							else
-								slot_cooldown_start[slot_idx] = nil
-							end
 							if not slot_cooldown_start[slot_idx] or missing_charge > slot_cooldown_start[slot_idx] then
 								slot_cooldown_start[slot_idx] = missing_charge
 							end
@@ -999,9 +992,6 @@ local function _resolve_timer(
 				end
 			end
 		end
-
-		last_cooldown_start = cd_slot_used and slot_cooldown_start[cd_slot_used]
-		last_cooldown_charges = last_cooldown_start and charges
 
 		if not any_active then
 			if charges == max_charges then
@@ -1249,6 +1239,7 @@ end
 
 local blitz_cooldown_start = nil
 local blitz_cooldown_charges = nil
+local blitz_cooldown_slot = nil
 
 local function _get_blitz_cooldown_progress(missing, cost, charges)
 	if mod:get("cooldown_display_mode") == "full" then
@@ -1388,13 +1379,21 @@ local function _get_independent_blitz_segments(timers, charges, num_segments, pr
 				is_ready = not is_empty[i]
 				is_next = i == blitz_empty_slots[1]
 			end
-			is_cooldown_shown = is_cooldown_shown or is_next
+			if is_next and not is_fixed and i ~= blitz_cooldown_slot and mod:get("cooldown_display_mode") ~= "full" then
+				blitz_cooldown_start = nil
+				progress = 0
+			end
+			if is_next then
+				blitz_cooldown_slot = i
+				is_cooldown_shown = true
+			end
 			fractions[i] = is_ready and 1 or is_next and progress or 0
 			colors[i] = is_ready and ready_color or _get_cooldown_color(fractions[i])
 		end
 	end
 	if not is_cooldown_shown then
 		blitz_cooldown_start = nil
+		blitz_cooldown_slot = nil
 	end
 	return fractions, colors
 end
