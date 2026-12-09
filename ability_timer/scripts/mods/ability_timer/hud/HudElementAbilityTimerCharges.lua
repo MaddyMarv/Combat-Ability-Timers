@@ -87,7 +87,7 @@ HudElementAbilityTimerCharges.update = function(self, dt, t, ui_renderer, render
 	self:_set_visible(true)
 
 	local text_widget = self._widgets_by_name.charges_text
-	local alpha = mod:get("gauge_alpha") or 1.0
+	local alpha = ability_state.alpha
 
 	text_widget.style.text.text_horizontal_alignment = mod:get("charges_text_alignment") or "center"
 	text_widget.style.text.font_size = mod:get("charges_text_size") or 28

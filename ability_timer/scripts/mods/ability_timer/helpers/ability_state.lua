@@ -180,6 +180,7 @@ local state = {
 	bubble_percent = 0,
 	bubble_text = "",
 	bubble_color = bubble_color,
+	alpha = 1,
 }
 
 local last_resolve_time = nil
@@ -480,7 +481,7 @@ local function _resolve_bubble(active_deployables)
 		end
 	end
 
-	if not any_bubble then
+	if not any_bubble or (lowest_pct >= 100 and mod:get("hide_bubble_when_undamaged")) then
 		return
 	end
 
@@ -1498,6 +1499,7 @@ local function _resolve_blitz_bar(player_unit, ability_extension, timers, charge
 		blitz.colors = colors
 		blitz.timer_text = timer_text
 		blitz.text_color = color
+		blitz.mode = mode
 		if not state.bar_visible then
 			_set_bar_segments(_get_idle_segments(_color("ready_charge_color", { 255, 80, 145, 255 })))
 		end
@@ -1691,12 +1693,68 @@ local function _resolve()
 	_resolve_notches()
 end
 
+local function _is_aiming()
+	local player = Managers.player:local_player_safe(1)
+	local player_unit = player and player.player_unit
+	local unit_data_extension = player_unit and ScriptUnit.has_extension(player_unit, "unit_data_system")
+	return unit_data_extension and unit_data_extension:read_component("alternate_fire").is_active
+end
+
+local idle_factor = 1
+local last_fade_time = nil
+
+local function _update_idle_factor(is_running, now)
+	local target = (is_running or not mod:get("always_show_bar")) and 1 or (mod:get("idle_opacity") or 1)
+	local fade_time = mod:get("idle_fade_time") or 0
+	if fade_time <= 0 or not now or not last_fade_time then
+		idle_factor = target
+	else
+		local step = (now - last_fade_time) / fade_time
+		if idle_factor < target then
+			idle_factor = math.min(target, idle_factor + step)
+		else
+			idle_factor = math.max(target, idle_factor - step)
+		end
+	end
+	last_fade_time = now
+end
+
+local function _apply_visibility_filters(now)
+	if mod:get("hide_while_aiming") and _is_aiming() then
+		last_fade_time = now
+		state.bar_visible = false
+		state.timer_visible = false
+		state.charges_visible = false
+		state.bubble_visible = false
+		state.blitz = nil
+		return
+	end
+
+	local blitz = state.blitz
+	local is_running = state.timer_visible or (blitz and blitz.text_color ~= nil)
+	_update_idle_factor(is_running, now)
+	state.alpha = (mod:get("gauge_alpha") or 1) * idle_factor
+
+	local phase = mod:get("timer_text_phase") or "both"
+	if phase == "both" then
+		return
+	end
+	local wants_cooldown = phase == "cooldown"
+	if state.timer_visible and (state.mode == "cooldown") ~= wants_cooldown then
+		state.timer_visible = false
+	end
+	if blitz and blitz.text_color and (blitz.mode == "cooldown") ~= wants_cooldown then
+		blitz.text_color = nil
+	end
+end
+
 mod.get_ability_state = function()
 	local time_manager = Managers.time
 	local now = time_manager and time_manager:has_timer("main") and time_manager:time("main")
 	if not now or now ~= last_resolve_time then
 		last_resolve_time = now
 		_resolve()
+		_apply_visibility_filters(now)
 	end
 	return state
 end

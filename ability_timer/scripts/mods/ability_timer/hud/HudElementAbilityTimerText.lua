@@ -90,7 +90,7 @@ HudElementAbilityTimerText.update = function(self, dt, t, ui_renderer, render_se
 	local show_number = display_mode == "both" or display_mode == "timer_only"
 
 	local text_widget = self._widgets_by_name.timer_text
-	local alpha = mod:get("gauge_alpha") or 1.0
+	local alpha = ability_state.alpha
 
 	text_widget.style.text.text_color[1] = 255 * alpha
 

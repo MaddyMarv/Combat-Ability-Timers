@@ -202,7 +202,7 @@ HudElementAbilityTimerBar.update = function(self, dt, t, ui_renderer, render_set
 	local gauge_thick = mod:get("gauge_thick") or 15
 	local orientation = mod:get("comp_orientation") or 0
 	local bar_dir = mod:get("bar_direction") or 1
-	local alpha = mod:get("gauge_alpha") or 1.0
+	local alpha = ability_state.alpha
 
 	local full_w = gauge_len
 	local bar_h = gauge_thick

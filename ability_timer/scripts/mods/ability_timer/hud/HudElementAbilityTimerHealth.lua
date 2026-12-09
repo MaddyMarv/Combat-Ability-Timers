@@ -87,7 +87,7 @@ HudElementAbilityTimerHealth.update = function(self, dt, t, ui_renderer, render_
 	self:_set_visible(true)
 
 	local health_widget = self._widgets_by_name.health_text
-	local alpha = mod:get("gauge_alpha") or 1.0
+	local alpha = ability_state.alpha
 	health_widget.style.text.text_horizontal_alignment = mod:get("health_text_alignment") or "center"
 	health_widget.style.text.font_size = mod:get("health_text_size") or 24
 	health_widget.style.text.font_type = mod:get("number_font") or "machine_medium"

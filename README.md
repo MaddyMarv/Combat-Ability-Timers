@@ -8,26 +8,31 @@ HUD countdown timer showing the active duration of your combat ability.
 
 **Display**
 - Display mode [Timer and Progress Bar, Progress Bar Only, Timer Only]
-- Always Show Bar
-- Show 2nd Ability Bar
-- Show ability charges
-- Always show charges (even at 1 or 0)
-- Hide charges when full
-- Show bracket
-- Bracket Style [Stamina Bar, Classic]
-- Show decimals
+- Opacity
 - Number Font [Proxima Nova Bold (Default), Proxima Nova Medium, Proxima Nova Light, Machine Medium, ITC Novarese Medium, ITC Novarese Bold, Friz Quadrata, Rexlia, Mono Tide Light, Mono Tide Regular, Mono Tide Medium, Mono Tide Bold, Arial]
+- Always Show Bar
+  - Idle Opacity
+  - Idle Fade Time
+- Hide while aiming
+- Show 2nd Ability Bar
+- Timer Visibility [Active and Cooldown, Active only, Cooldown only]
 - Timer Target [Current / Next Charge Only, Until Full (All Charges & Duration)]
+- Show decimals
+- Show ability charges
+  - Always show charges (even at 1 or 0)
+  - Hide charges when full
 - Show Bubble Shield Health
-- Bubble Health Display Mode [Both (Mirror Ability Bar), Both (1st Placed | 2nd Placed), Lowest Health Only, Newest Bubble Only, Oldest Bubble Only]
+  - Hide bubble health when undamaged
+  - Bubble Health Display Mode [Both (Mirror Ability Bar), Both (1st Placed | 2nd Placed), Lowest Health Only, Newest Bubble Only, Oldest Bubble Only]
 - Use Scrier's Gaze tracking bar
 
 **Gauge**
 - Gauge length
 - Gauge thickness
-- Opacity
 - Orientation [Horizontal, Vertical]
 - Bar direction [Start, End, Center]
+- Show bracket
+- Bracket Style [Stamina Bar, Classic]
 - Segment Multi-Charge Bar
 - Bar Display Target [Until Full (All Charges & Duration), Current / Next Charge Only]
 - Independent Charge Tracking
@@ -35,11 +40,11 @@ HUD countdown timer showing the active duration of your combat ability.
 - Consume Order [Right to Left, Left to Right]
 - Segment Gap
 - Bar Notches
-- Notch Spacing
-- Notch Length (%)
-- Notch Width
+  - Notch Spacing
+  - Notch Length (%)
+  - Notch Width
 - Track cooldown
-- Cooldown display mode [Smooth (start from remaining), Full (show complete cooldown)]
+  - Cooldown display mode [Smooth (start from remaining), Full (show complete cooldown)]
 
 **Colors**
 - Use progress color (Text)

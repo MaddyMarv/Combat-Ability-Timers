@@ -35,6 +35,14 @@ return {
 		en = "Show Bubble Shield Health",
 		["zh-cn"] = "显示护盾穹顶生命值",
 	},
+	hide_bubble_when_undamaged = {
+		en = "Hide bubble health when undamaged",
+		["zh-cn"] = "护盾未受损时隐藏生命值",
+	},
+	hide_bubble_when_undamaged_description = {
+		en = "Hides the shield health while it is at 100%.",
+		["zh-cn"] = "护盾生命值为 100% 时隐藏。",
+	},
 	bubble_health_mode = {
 		en = "Bubble Health Display Mode",
 		["zh-cn"] = "护盾生命值显示模式",
@@ -68,8 +76,16 @@ return {
 		["zh-cn"] = "在战斗技能进度条下方显示见习修女的闪击技能进度条。",
 	},
 	group_display_base = {
-		en = "Base Display",
-		["zh-cn"] = "基本显示",
+		en = "General",
+		["zh-cn"] = "常规",
+	},
+	group_display_timer = {
+		en = "Timer",
+		["zh-cn"] = "计时器",
+	},
+	group_display_charges = {
+		en = "Charges",
+		["zh-cn"] = "充能",
 	},
 	group_display_bubble = {
 		en = "Bubble Shield Health",
@@ -258,6 +274,50 @@ return {
 	always_show_bar = {
 		en = "Always Show Bar",
 		["zh-cn"] = "始终显示进度条",
+	},
+	idle_opacity = {
+		en = "Idle Opacity",
+		["zh-cn"] = "空闲时不透明度",
+	},
+	idle_opacity_description = {
+		en = "Opacity while no timer is running.",
+		["zh-cn"] = "没有计时器运行时的不透明度。",
+	},
+	idle_fade_time = {
+		en = "Idle Fade Time",
+		["zh-cn"] = "空闲淡入淡出时间",
+	},
+	idle_fade_time_description = {
+		en = "Seconds to fade between full and idle opacity. 0 switches instantly.",
+		["zh-cn"] = "在完整与空闲不透明度之间淡入淡出的秒数。0 为立即切换。",
+	},
+	hide_while_aiming = {
+		en = "Hide while aiming",
+		["zh-cn"] = "瞄准时隐藏",
+	},
+	hide_while_aiming_description = {
+		en = "Hides everything while aiming down sights.",
+		["zh-cn"] = "机瞄瞄准时隐藏所有内容。",
+	},
+	timer_text_phase = {
+		en = "Timer Visibility",
+		["zh-cn"] = "计时器可见性",
+	},
+	timer_text_phase_description = {
+		en = "Choose when the timer text is shown.",
+		["zh-cn"] = "选择何时显示计时器文本。",
+	},
+	timer_phase_both = {
+		en = "Active and Cooldown",
+		["zh-cn"] = "生效与冷却",
+	},
+	timer_phase_active = {
+		en = "Active only",
+		["zh-cn"] = "仅生效时",
+	},
+	timer_phase_cooldown = {
+		en = "Cooldown only",
+		["zh-cn"] = "仅冷却时",
 	},
 	show_notches = {
 		en = "Bar Notches",
