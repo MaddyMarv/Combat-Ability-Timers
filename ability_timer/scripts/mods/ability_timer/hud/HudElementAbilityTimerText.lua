@@ -78,11 +78,6 @@ end
 HudElementAbilityTimerText.update = function(self, dt, t, ui_renderer, render_settings, input_service)
 	HudElementAbilityTimerText.super.update(self, dt, t, ui_renderer, render_settings, input_service)
 
-	if mod:get("show_native_hud") == false then
-		self:_set_visible(false)
-		return
-	end
-
 	local ability_state = mod.get_ability_state()
 	if not ability_state or not ability_state.timer_visible then
 		self:_set_visible(false)

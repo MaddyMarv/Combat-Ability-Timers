@@ -48,12 +48,6 @@ local widgets = {
 				type = "group",
 				sub_widgets = {
 					{
-						setting_id = "show_native_hud",
-						display_name = mod:localize("show_native_hud"),
-						type = "checkbox",
-						default_value = true,
-					},
-					{
 						setting_id = "display_mode",
 						type = "dropdown",
 						default_value = "both",
@@ -69,6 +63,12 @@ local widgets = {
 						display_name = mod:localize("always_show_bar"),
 						type = "checkbox",
 						default_value = false,
+					},
+					{
+						setting_id = "show_second_ability",
+						display_name = mod:localize("show_second_ability"),
+						type = "checkbox",
+						default_value = true,
 					},
 					{
 						setting_id = "show_charges",

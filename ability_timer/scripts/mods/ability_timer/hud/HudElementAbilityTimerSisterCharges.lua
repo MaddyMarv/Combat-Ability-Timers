@@ -86,7 +86,7 @@ end
 HudElementAbilityTimerSisterCharges.update = function(self, dt, t, ui_renderer, render_settings, input_service)
 	HudElementAbilityTimerSisterCharges.super.update(self, dt, t, ui_renderer, render_settings, input_service)
 
-	local ability_state = mod:get("show_native_hud") ~= false and mod.get_ability_state()
+	local ability_state = mod.get_ability_state()
 	local blitz = ability_state and ability_state.blitz
 	local is_visible = blitz and blitz.charges_visible
 	self:_set_visible(is_visible)

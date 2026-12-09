@@ -7,9 +7,9 @@ HUD countdown timer showing the active duration of your combat ability.
 <summary><b>Mod Settings / Commands</b></summary>
 
 **Display**
-- Show Ability Timer UI
 - Display mode [Timer and Progress Bar, Progress Bar Only, Timer Only]
 - Always Show Bar
+- Show 2nd Ability Bar
 - Show ability charges
 - Always show charges (even at 1 or 0)
 - Show bracket

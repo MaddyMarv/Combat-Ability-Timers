@@ -153,8 +153,7 @@ local CLASS_SETTINGS = {
 	dauntless = "show_dauntless",
 }
 
-local bar_color = { 255, 80, 145, 255, _is_at_bar = true }
-bar_color._is_at_bar = true
+local bar_color = { 255, 80, 145, 255 }
 local text_color = { 255, 80, 145, 255 }
 local charges_color = { 255, 80, 145, 255 }
 local bubble_color = { 255, 80, 145, 255 }
@@ -1178,9 +1177,6 @@ local function _resolve_timer(
 	state.fraction = math.clamp(total_frac / num_segs, 0, 1)
 	state.segment_fractions = seg_fractions
 	state.segment_colors = seg_colors
-	bar_color._at_segment_fractions = seg_fractions
-	bar_color._at_segment_colors = seg_colors
-	bar_color._is_at_bar = true
 
 	if seg_colors[1] then
 		bar_color[2], bar_color[3], bar_color[4] = seg_colors[1][2], seg_colors[1][3], seg_colors[1][4]
@@ -1448,8 +1444,6 @@ local function _set_bar_segments(fractions, colors)
 	state.segment_fractions = fractions
 	state.segment_colors = colors
 	bar_color[2], bar_color[3], bar_color[4] = colors[1][2], colors[1][3], colors[1][4]
-	bar_color._at_segment_fractions = fractions
-	bar_color._at_segment_colors = colors
 end
 
 local function _get_blitz_timer(player_unit, ability_extension, timers, cost, max_charges, missing_charge, progress)
@@ -1688,7 +1682,7 @@ local function _resolve()
 		_set_bar_segments(_get_idle_segments(_color("ready_charge_color", { 255, 80, 145, 255 })))
 	end
 
-	if archetype_name == "dauntless" then
+	if archetype_name == "dauntless" and (not ability_enabled or mod:get("show_second_ability") ~= false) then
 		_resolve_blitz(player_unit, ability_extension, ability_enabled)
 	end
 

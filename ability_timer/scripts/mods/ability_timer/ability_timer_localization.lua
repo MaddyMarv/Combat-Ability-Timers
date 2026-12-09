@@ -5,7 +5,7 @@ return {
 	},
 	mod_description = {
 		en = "HUD countdown timer showing the active duration of your combat ability. Also tracks charges and cooldown.",
-		["zh-cn"] = "在 HUD 上显示战斗技能剩余持续时间的倒计时。",
+		["zh-cn"] = "在 HUD 上显示战斗技能剩余持续时间的倒计时，并追踪充能与冷却时间。",
 	},
 	display_mode = {
 		en = "Display mode",
@@ -59,13 +59,13 @@ return {
 		en = "Oldest Bubble Only",
 		["zh-cn"] = "仅最旧穹顶",
 	},
-	show_native_hud = {
-		en = "Show Ability Timer UI",
-		["zh-cn"] = "显示技能计时器 UI",
+	show_second_ability = {
+		en = "Show 2nd Ability Bar",
+		["zh-cn"] = "显示第二技能进度条",
 	},
-	show_native_hud_description = {
-		en = "Display the mod's on-screen Hud Elements. (Use this if you want to use HUD Studio to display the Ui elements.)",
-		["zh-cn"] = "显示该模组的屏幕 HUD 元素。（若想使用 HUD Studio 显示 UI 元素，请使用此选项。）",
+	show_second_ability_description = {
+		en = "Show the Dauntless blitz ability bar under the combat ability bar.",
+		["zh-cn"] = "在战斗技能进度条下方显示见习修女的闪击技能进度条。",
 	},
 	group_display_base = {
 		en = "Base Display",
@@ -81,10 +81,11 @@ return {
 	},
 	group_text_color = {
 		en = "Text Color",
+		["zh-cn"] = "文本颜色",
 	},
 	group_display_colors_static = {
 		en = "Active Duration Colors",
-		["zh-cn"] = "活动时长颜色",
+		["zh-cn"] = "技能持续时间颜色",
 	},
 	group_display_colors_dynamic = {
 		en = "Dynamic Progress Colors",
@@ -132,7 +133,7 @@ return {
 	},
 	use_progress_color_text_description = {
 		en = "Text changes color with the timer. Turn off to use the Static Text Color for all text.",
-		["zh-cn"] = "启用后，计时器文本会根据剩余持续时间在“高”、“中”、“低”颜色之间过渡。禁用后，使用静态文本颜色。",
+		["zh-cn"] = "文本颜色随计时器变化。关闭后，所有文本使用静态文本颜色。",
 	},
 	text_color = {
 		en = "Static Text Color",
@@ -140,7 +141,7 @@ return {
 	},
 	text_color_description = {
 		en = "Color for all text when 'Use progress color (Text)' is off.",
-		["zh-cn"] = "当“使用进度颜色（文本）”被禁用时，用于计时器和充能文本的纯色。",
+		["zh-cn"] = "关闭“使用进度颜色（文本）”时，所有文本使用的颜色。",
 	},
 	high_color = {
 		en = "High Duration Color (Progress)",
@@ -148,7 +149,7 @@ return {
 	},
 	mid_color = {
 		en = "Mid Duration Color (Progress)",
-		["zh-cn"] = "中等时长颜色（进度）",
+		["zh-cn"] = "中持续时间颜色（进度）",
 	},
 	low_color = {
 		en = "Low Duration Color (Progress)",
@@ -248,7 +249,7 @@ return {
 	},
 	segment_gap = {
 		en = "Segment Gap",
-		["zh-cn"] = "区段间隙",
+		["zh-cn"] = "分段间隙",
 	},
 	ready_charge_color = {
 		en = "Ready Charge Color",
@@ -264,6 +265,7 @@ return {
 	},
 	notch_spacing = {
 		en = "Notch Spacing",
+		["zh-cn"] = "刻度间距",
 	},
 	notch_color = {
 		en = "Notch Color",
@@ -279,7 +281,7 @@ return {
 	},
 	show_bracket = {
 		en = "Show bracket",
-		["zh-cn"] = "显示括号",
+		["zh-cn"] = "显示边框",
 	},
 	gauge_length = {
 		en = "Gauge length",
@@ -295,7 +297,7 @@ return {
 	},
 	comp_orientation = {
 		en = "Orientation",
-		["zh-cn"] = "朝向",
+		["zh-cn"] = "布局方向",
 	},
 	orientation_horizontal = {
 		en = "Horizontal",
@@ -475,6 +477,7 @@ return {
 	},
 	ability_filters_dauntless = {
 		en = "Dauntless",
+		["zh-cn"] = "见习修女",
 	},
 	show_veteran = {
 		en = "Veteran",
@@ -506,6 +509,7 @@ return {
 	},
 	show_dauntless = {
 		en = "Dauntless",
+		["zh-cn"] = "见习修女",
 	},
 	veteran_ability_default = {
 		en = "Starter Ability (Volley Fire)",
@@ -617,18 +621,23 @@ return {
 	},
 	bracket_style = {
 		en = "Bracket Style",
+		["zh-cn"] = "边框样式",
 	},
 	bracket_style_stamina = {
 		en = "Stamina Bar",
+		["zh-cn"] = "体力槽",
 	},
 	bracket_style_classic = {
 		en = "Classic",
+		["zh-cn"] = "经典",
 	},
 	number_font = {
 		en = "Number Font",
+		["zh-cn"] = "数字字体",
 	},
 	number_font_proxima_nova_bold = {
 		en = "Proxima Nova Bold (Default)",
+		["zh-cn"] = "Proxima Nova Bold（默认）",
 	},
 	number_font_proxima_nova_medium = {
 		en = "Proxima Nova Medium",
@@ -668,50 +677,66 @@ return {
 	},
 	position_settings_dauntless_blitz_timer = {
 		en = "2nd Sister Ability Timer Position",
+		["zh-cn"] = "见习修女第二技能计时器位置",
 	},
 	position_settings_dauntless_blitz_charges = {
 		en = "2nd Sister Ability Charges Position",
+		["zh-cn"] = "见习修女第二技能充能数位置",
 	},
 	dauntless_blitz_timer_x = {
 		en = "2nd Sister Ability Timer X offset",
+		["zh-cn"] = "见习修女第二技能计时器 X 偏移量",
 	},
 	dauntless_blitz_timer_y = {
 		en = "2nd Sister Ability Timer Y offset",
+		["zh-cn"] = "见习修女第二技能计时器 Y 偏移量",
 	},
 	dauntless_blitz_charges_x = {
 		en = "2nd Sister Ability Charges X offset",
+		["zh-cn"] = "见习修女第二技能充能数 X 偏移量",
 	},
 	dauntless_blitz_charges_y = {
 		en = "2nd Sister Ability Charges Y offset",
+		["zh-cn"] = "见习修女第二技能充能数 Y 偏移量",
 	},
 	dauntless_blitz_timer_text_size = {
 		en = "Text size",
+		["zh-cn"] = "文字大小",
 	},
 	dauntless_blitz_timer_text_alignment = {
 		en = "Text alignment",
+		["zh-cn"] = "文本对齐",
 	},
 	dauntless_blitz_charges_text_size = {
 		en = "Text size",
+		["zh-cn"] = "文字大小",
 	},
 	dauntless_blitz_charges_text_alignment = {
 		en = "Text alignment",
+		["zh-cn"] = "文本对齐",
 	},
 	dauntless_ability_prayer = {
 		en = "Shield of Aversion",
+		["zh-cn"] = "规避之盾",
 	},
 	dauntless_ability_banner = {
 		en = "Icon of Purity",
+		["zh-cn"] = "纯洁圣像",
 	},
 	dauntless_ability_buff_drone = {
 		en = "Auto-Broadcaster",
+		["zh-cn"] = "自动广播器",
 	},
 	dauntless_ability_holy_grenade = {
 		en = "Sanctification Grenade",
+		["zh-cn"] = "圣化手雷",
 	},
 	dauntless_ability_syringe = {
 		en = "Chirurgeon's Tools",
+		["zh-cn"] = "医用器具",
 	},
 	dauntless_ability_whip = {
 		en = "Neural Whip",
+		["zh-cn"] = "神经鞭",
 	},
 }
