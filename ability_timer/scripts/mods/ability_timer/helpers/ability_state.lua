@@ -1358,7 +1358,7 @@ local function _get_blitz_timer_slots(timers, charges, num_segments, is_fixed)
 	return timer_by_slot
 end
 
-local function _get_independent_blitz_segments(timers, charges, num_segments, progress, ready_color)
+local function _get_independent_blitz_segments(timers, charges, num_segments, progress, missing, ready_color)
 	local is_fixed = mod:get("lock_charge_slots") == true
 	local is_empty = is_fixed and _update_blitz_empty_slots(charges, num_segments)
 	local timer_by_slot = _get_blitz_timer_slots(timers, charges, num_segments, is_fixed)
@@ -1380,7 +1380,7 @@ local function _get_independent_blitz_segments(timers, charges, num_segments, pr
 				is_next = i == blitz_empty_slots[1]
 			end
 			if is_next and not is_fixed and i ~= blitz_cooldown_slot and mod:get("cooldown_display_mode") ~= "full" then
-				blitz_cooldown_start = nil
+				blitz_cooldown_start = missing
 				progress = 0
 			end
 			if is_next then
@@ -1398,7 +1398,7 @@ local function _get_independent_blitz_segments(timers, charges, num_segments, pr
 	return fractions, colors
 end
 
-local function _get_blitz_segments(timers, charges, max_charges, has_cooldown, progress)
+local function _get_blitz_segments(timers, charges, max_charges, has_cooldown, progress, missing)
 	local ready_color = _color("ready_charge_color", { 255, 80, 145, 255 })
 	local is_until_full = (mod:get("cooldown_target_bar") or "until_full") == "until_full" and max_charges > 1
 	local num_segments = is_until_full and mod:get("segment_bar") ~= false and math.min(max_charges, MAX_SEGMENTS) or 1
@@ -1408,7 +1408,7 @@ local function _get_blitz_segments(timers, charges, max_charges, has_cooldown, p
 	if mod:get("independent_charge_tracking") ~= false and math.max(num_segments, #timers) > 1 then
 		num_segments = math.min(math.max(num_segments, #timers), MAX_SEGMENTS)
 		fractions, colors =
-			_get_independent_blitz_segments(timers, charges, num_segments, cooldown_progress, ready_color)
+			_get_independent_blitz_segments(timers, charges, num_segments, cooldown_progress, missing, ready_color)
 	else
 		blitz_num_slots = nil
 		local timer = _get_soonest_timer(timers)
@@ -1484,7 +1484,7 @@ local function _resolve_blitz_bar(player_unit, ability_extension, timers, charge
 	end
 
 	local progress = has_cooldown and _get_blitz_cooldown_progress(missing_charge, cost, charges) or 1
-	local fractions, colors = _get_blitz_segments(timers, charges, max_charges, has_cooldown, progress)
+	local fractions, colors = _get_blitz_segments(timers, charges, max_charges, has_cooldown, progress, missing_charge)
 	local timer_text = ""
 	local remaining, duration, mode, color
 	if is_running then
