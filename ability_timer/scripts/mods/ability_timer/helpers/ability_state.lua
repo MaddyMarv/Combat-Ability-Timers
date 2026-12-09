@@ -187,6 +187,8 @@ local last_resolve_time = nil
 local cooldown_start_value = nil
 local charge_cooldown_start = nil
 local slot_cooldown_start = {}
+local last_cooldown_start = nil
+local last_cooldown_charges = nil
 local fixed_active_cd_slot = nil
 local fixed_queued_cd_slots = {}
 local fixed_ready_slots = {}
@@ -357,6 +359,11 @@ local function _get_deployable_remaining(data, t)
 	return remaining, false
 end
 
+local function _get_active_slot(index, num_active, charges, num_segments)
+	local num_ready = math.clamp(charges, 0, num_segments - num_active)
+	return num_ready + num_active - index + 1
+end
+
 local function _get_active_deployables(ability_group)
 	local deployables = mod.tracked_deployables
 	if not deployables then
@@ -400,7 +407,8 @@ local function _get_active_deployables(ability_group)
 	if not lock_slots then
 		for i = 1, #active do
 			local d = active[i]
-			local s = ltr and math.min(i, num_segs) or math.max(1, num_segs - i + 1)
+			local s = _get_active_slot(i, #active, state.charges, num_segs)
+			s = ltr and num_segs - s + 1 or s
 			d.data.slot = s
 			d.slot = s
 		end
@@ -859,10 +867,11 @@ local function _resolve_timer(
 					current_buff_slot = b_slot
 				end
 			else
-				b_slot = (charges >= 1) ~= ltr and num_segs or 1
+				b_slot = _get_active_slot(1, 1, charges, num_segs)
+				b_slot = ltr and num_segs - b_slot + 1 or b_slot
 			end
 
-			if not active_by_slot[b_slot] then
+			if not active_by_slot[b_slot] and (num_active == 0 or mod:get("lock_charge_slots")) then
 				active_by_slot[b_slot] = {
 					remaining = buff_remaining,
 					duration = buff_duration,
@@ -964,6 +973,11 @@ local function _resolve_timer(
 						cd_slot_used = slot_idx
 						local s_prog
 						if is_smooth then
+							if last_cooldown_charges and charges <= last_cooldown_charges then
+								slot_cooldown_start[slot_idx] = last_cooldown_start
+							else
+								slot_cooldown_start[slot_idx] = nil
+							end
 							if not slot_cooldown_start[slot_idx] or missing_charge > slot_cooldown_start[slot_idx] then
 								slot_cooldown_start[slot_idx] = missing_charge
 							end
@@ -985,6 +999,9 @@ local function _resolve_timer(
 				end
 			end
 		end
+
+		last_cooldown_start = cd_slot_used and slot_cooldown_start[cd_slot_used]
+		last_cooldown_charges = last_cooldown_start and charges
 
 		if not any_active then
 			if charges == max_charges then
@@ -1239,10 +1256,10 @@ local function _get_blitz_cooldown_progress(missing, cost, charges)
 		return math.clamp(1 - missing / cost, 0, 1)
 	end
 
-	if not blitz_cooldown_start or charges ~= blitz_cooldown_charges or missing > blitz_cooldown_start then
+	if not blitz_cooldown_start or charges > blitz_cooldown_charges or missing > blitz_cooldown_start then
 		blitz_cooldown_start = missing
-		blitz_cooldown_charges = charges
 	end
+	blitz_cooldown_charges = charges
 	return math.clamp(1 - missing / blitz_cooldown_start, 0, 1)
 end
 
@@ -1323,12 +1340,8 @@ local function _get_blitz_timer_slots(timers, charges, num_segments, is_fixed)
 	local timer_by_slot = {}
 	local num_timers = math.min(#timers, num_segments)
 	if not is_fixed then
-		if num_timers == 1 and charges < 1 then
-			timer_by_slot[1] = timers[1]
-			return timer_by_slot
-		end
 		for i = 1, num_timers do
-			timer_by_slot[num_segments - i + 1] = timers[i]
+			timer_by_slot[_get_active_slot(i, num_timers, charges, num_segments)] = timers[i]
 		end
 		return timer_by_slot
 	end
@@ -1361,6 +1374,7 @@ local function _get_independent_blitz_segments(timers, charges, num_segments, pr
 	local fractions = {}
 	local colors = {}
 	local num_free = 0
+	local is_cooldown_shown = false
 	for i = 1, num_segments do
 		local timer = timer_by_slot[i]
 		if timer then
@@ -1374,9 +1388,13 @@ local function _get_independent_blitz_segments(timers, charges, num_segments, pr
 				is_ready = not is_empty[i]
 				is_next = i == blitz_empty_slots[1]
 			end
+			is_cooldown_shown = is_cooldown_shown or is_next
 			fractions[i] = is_ready and 1 or is_next and progress or 0
 			colors[i] = is_ready and ready_color or _get_cooldown_color(fractions[i])
 		end
+	end
+	if not is_cooldown_shown then
+		blitz_cooldown_start = nil
 	end
 	return fractions, colors
 end
@@ -1395,6 +1413,9 @@ local function _get_blitz_segments(timers, charges, max_charges, has_cooldown, p
 	else
 		blitz_num_slots = nil
 		local timer = _get_soonest_timer(timers)
+		if timer then
+			blitz_cooldown_start = nil
+		end
 		local current = timer and math.clamp(timer.remaining / timer.duration, 0, 1) or cooldown_progress
 		local color = timer and _get_active_color(current) or _get_cooldown_color(current)
 		fractions = {}
