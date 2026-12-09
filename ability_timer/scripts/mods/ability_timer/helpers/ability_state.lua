@@ -1238,13 +1238,19 @@ end
 
 local function _get_idle_segments(ready_color)
 	local num_segments = state.segments
+	local charges = state.charges
+	local cooldown_remaining = state.cooldown_remaining or 0
+	if charges < state.max_charges and cooldown_remaining > 0 and cooldown_remaining <= MIN_TIME then
+		charges = charges + 1
+	end
+
 	local fractions = {}
 	local colors = {}
 	for i = 1, num_segments do
 		if num_segments == 1 then
-			fractions[i] = state.charges / math.max(1, state.max_charges)
+			fractions[i] = charges / math.max(1, state.max_charges)
 		else
-			fractions[i] = i <= state.charges and 1 or 0
+			fractions[i] = i <= charges and 1 or 0
 		end
 		colors[i] = ready_color
 	end
@@ -1530,22 +1536,8 @@ local function _resolve()
 		state.bar_visible = true
 	elseif ability_enabled and mod:get("always_show_bar") then
 		state.bar_visible = true
-		state.fraction = 1.0
 		state.mode = "ready"
-		local ready_c = mod:get("ready_charge_color") or { 255, 17, 90, 239 }
-		bar_color[2], bar_color[3], bar_color[4] = ready_c[2], ready_c[3], ready_c[4]
-		local num_s = state.segments or 1
-		local s_fracs = {}
-		local s_cols = {}
-		for i = 1, num_s do
-			s_fracs[i] = 1.0
-			s_cols[i] = { ready_c[1], ready_c[2], ready_c[3], ready_c[4] }
-		end
-		state.segment_fractions = s_fracs
-		state.segment_colors = s_cols
-		bar_color._at_segment_fractions = s_fracs
-		bar_color._at_segment_colors = s_cols
-		bar_color._is_at_bar = true
+		_set_bar_segments(_get_idle_segments(_color("ready_charge_color", { 255, 80, 145, 255 })))
 	end
 
 	if archetype_name == "dauntless" then
